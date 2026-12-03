@@ -32,7 +32,14 @@ import java.util.Optional;
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class Project {
-    private String name = "Projeto sem nome";
+    /**
+     * Rótulo usado enquanto o projeto não ganhou nome próprio. Público porque
+     * quem salva ou abre um .rmap precisa saber se o nome ainda é este
+     * provisório para poder substituí-lo pelo nome do arquivo.
+     */
+    public static final String SEM_NOME = "Projeto sem nome";
+
+    private String name = SEM_NOME;
     private TileSource basemap = TileSource.NONE;
 
     /**

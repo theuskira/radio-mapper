@@ -46,6 +46,8 @@ public final class MailConfig {
     private static final String K_LINE = "mail.line";
     private static final String K_NOTIFY_RECOVERY = "mail.notifyRecovery";
     private static final String K_RECOVERY_SUBJECT = "mail.recoverySubject";
+    private static final String K_RECOVERY_BODY = "mail.recoveryBody";
+    private static final String K_RECOVERY_LINE = "mail.recoveryLine";
     private static final String K_FAILURES = "mail.failuresBeforeAlert";
     private static final String K_AGGREGATION = "mail.aggregationSeconds";
     private static final String K_REALERT = "mail.reAlertMinutes";
@@ -63,6 +65,33 @@ public final class MailConfig {
             + "    ultima vez online: {ultimoOnline}\n"
             + "    tempo online antes de cair: {tempoOnline}";
     public static final String DEF_RECOVERY_SUBJECT = "[Radio Mapper] {qtd} radio(s) voltaram";
+
+    /**
+     * O retorno tem corpo próprio.
+     *
+     * <h3>Por que não dava para reaproveitar o da queda</h3>
+     * Reaproveitar era o que o código fazia — e o resultado era um e-mail com
+     * assunto "voltaram" e corpo "pararam de responder". Um alerta que se
+     * contradiz é pior que nenhum: quem lê de madrugada no celular acredita no
+     * corpo e sai para o campo atrás de um rádio que já tinha voltado.
+     */
+    public static final String DEF_RECOVERY_BODY =
+            "Os seguintes radios voltaram a responder:\n\n"
+            + "{lista}\n\n"
+            + "Projeto: {projeto}\n"
+            + "Detectado em: {data} {hora}\n\n"
+            + "-- \nMensagem automatica do Radio Mapper.";
+
+    /**
+     * A linha do retorno também muda: "tempo online antes de cair" não é o que
+     * se quer saber quando o rádio acabou de voltar — e sim quanto tempo ele
+     * passou fora.
+     */
+    public static final String DEF_RECOVERY_LINE =
+            "- {nome} ({host}) no ponto {ponto}\n"
+            + "    voltou em: {voltou}\n"
+            + "    tinha caido em: {caiu}\n"
+            + "    tempo fora do ar: {tempoForaDoAr}";
 
     public static final int DEF_PORT = 587;
     /**
@@ -89,6 +118,8 @@ public final class MailConfig {
     private String lineTemplate = DEF_LINE;
     private boolean notifyRecovery = true;
     private String recoverySubjectTemplate = DEF_RECOVERY_SUBJECT;
+    private String recoveryBodyTemplate = DEF_RECOVERY_BODY;
+    private String recoveryLineTemplate = DEF_RECOVERY_LINE;
     private int failuresBeforeAlert = DEF_FAILURES;
     private int aggregationSeconds = DEF_AGGREGATION;
     private int reAlertMinutes = DEF_REALERT;
@@ -115,6 +146,8 @@ public final class MailConfig {
         c.lineTemplate = P.get(K_LINE, DEF_LINE);
         c.notifyRecovery = P.getBoolean(K_NOTIFY_RECOVERY, true);
         c.recoverySubjectTemplate = P.get(K_RECOVERY_SUBJECT, DEF_RECOVERY_SUBJECT);
+        c.recoveryBodyTemplate = P.get(K_RECOVERY_BODY, DEF_RECOVERY_BODY);
+        c.recoveryLineTemplate = P.get(K_RECOVERY_LINE, DEF_RECOVERY_LINE);
         c.failuresBeforeAlert = P.getInt(K_FAILURES, DEF_FAILURES);
         c.aggregationSeconds = P.getInt(K_AGGREGATION, DEF_AGGREGATION);
         c.reAlertMinutes = P.getInt(K_REALERT, DEF_REALERT);
@@ -136,6 +169,8 @@ public final class MailConfig {
         P.put(K_LINE, nz(lineTemplate));
         P.putBoolean(K_NOTIFY_RECOVERY, notifyRecovery);
         P.put(K_RECOVERY_SUBJECT, nz(recoverySubjectTemplate));
+        P.put(K_RECOVERY_BODY, nz(recoveryBodyTemplate));
+        P.put(K_RECOVERY_LINE, nz(recoveryLineTemplate));
         P.putInt(K_FAILURES, failuresBeforeAlert);
         P.putInt(K_AGGREGATION, aggregationSeconds);
         P.putInt(K_REALERT, reAlertMinutes);
@@ -234,6 +269,12 @@ public final class MailConfig {
     public String getRecoverySubjectTemplate() { return recoverySubjectTemplate; }
     public void setRecoverySubjectTemplate(String v) { this.recoverySubjectTemplate = nz(v); }
 
+    public String getRecoveryBodyTemplate() { return recoveryBodyTemplate; }
+    public void setRecoveryBodyTemplate(String v) { this.recoveryBodyTemplate = nz(v); }
+
+    public String getRecoveryLineTemplate() { return recoveryLineTemplate; }
+    public void setRecoveryLineTemplate(String v) { this.recoveryLineTemplate = nz(v); }
+
     public int getFailuresBeforeAlert() { return Math.max(1, failuresBeforeAlert); }
     public void setFailuresBeforeAlert(int v) { this.failuresBeforeAlert = v; }
 
@@ -263,6 +304,7 @@ public final class MailConfig {
         return Arrays.asList(
                 "{qtd}", "{lista}", "{projeto}", "{data}", "{hora}",
                 "{nome}", "{host}", "{ponto}", "{vendor}", "{mac}", "{erro}",
-                "{caiu}", "{ultimoOnline}", "{tempoOnline}");
+                "{caiu}", "{ultimoOnline}", "{tempoOnline}",
+                "{voltou}", "{tempoForaDoAr}");
     }
 }

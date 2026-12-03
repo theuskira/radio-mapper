@@ -135,6 +135,12 @@ public final class NotificationSettingsDialog {
         notifyRecovery.setSelected(cfg.isNotifyRecovery());
         TextField recoverySubject = new TextField(cfg.getRecoverySubjectTemplate());
         recoverySubject.disableProperty().bind(notifyRecovery.selectedProperty().not());
+        TextArea recoveryBody = new TextArea(cfg.getRecoveryBodyTemplate());
+        recoveryBody.setPrefRowCount(7);
+        recoveryBody.disableProperty().bind(notifyRecovery.selectedProperty().not());
+        TextArea recoveryLine = new TextArea(cfg.getRecoveryLineTemplate());
+        recoveryLine.setPrefRowCount(4);
+        recoveryLine.disableProperty().bind(notifyRecovery.selectedProperty().not());
         Button previewBtn = new Button("Ver prévia");
 
         GridPane gMsg = grid();
@@ -150,6 +156,12 @@ public final class NotificationSettingsDialog {
         gMsg.add(new Separator(), 0, r++, 2, 1);
         gMsg.add(notifyRecovery, 0, r++, 2, 1);
         gMsg.add(new Label("Assunto do retorno:"), 0, r); gMsg.add(recoverySubject, 1, r++);
+        gMsg.add(new Label("Corpo do retorno:"), 0, r);   gMsg.add(recoveryBody, 1, r++);
+        gMsg.add(new Label("Bloco do retorno:"), 0, r);   gMsg.add(recoveryLine, 1, r++);
+        gMsg.add(hint("O retorno tem texto próprio: {voltou} é a hora em que respondeu de novo "
+                + "e {tempoForaDoAr} quanto tempo ficou indisponível. "
+                + "Use a prévia marcando \"retorno\" para conferir antes de depender disso."),
+                 0, r++, 2, 1);
         gMsg.add(new Separator(), 0, r++, 2, 1);
         gMsg.add(hint("Disponíveis: " + String.join("  ", MailConfig.placeholders())),
                  0, r++, 2, 1);
@@ -204,6 +216,8 @@ public final class NotificationSettingsDialog {
             cfg.setLineTemplate(line.getText());
             cfg.setNotifyRecovery(notifyRecovery.isSelected());
             cfg.setRecoverySubjectTemplate(recoverySubject.getText());
+            cfg.setRecoveryBodyTemplate(recoveryBody.getText());
+            cfg.setRecoveryLineTemplate(recoveryLine.getText());
             cfg.setFailuresBeforeAlert(failures.getValue() == null ? 3 : failures.getValue());
             cfg.setAggregationSeconds(aggregation.getValue() == null ? 60 : aggregation.getValue());
             cfg.setReAlertMinutes(reAlert.getValue() == null ? 30 : reAlert.getValue());
@@ -211,7 +225,21 @@ public final class NotificationSettingsDialog {
 
         previewBtn.setOnAction(e -> {
             collect.run();
-            TextArea ta = new TextArea(NotificationService.preview(cfg, projectName, false));
+
+            // Os DOIS e-mails na mesma prévia, de propósito. Mostrar só o da
+            // queda foi o que deixou passar um retorno com o corpo errado:
+            // quem conferiu antes de ligar o alerta não tinha como ver.
+            StringBuilder texto = new StringBuilder();
+            texto.append("===== QUANDO O RÁDIO CAI =====\n\n")
+                 .append(NotificationService.preview(cfg, projectName, false));
+            if (cfg.isNotifyRecovery()) {
+                texto.append("\n\n\n===== QUANDO O RÁDIO VOLTA =====\n\n")
+                     .append(NotificationService.preview(cfg, projectName, true));
+            } else {
+                texto.append("\n\n\n(aviso de retorno desligado)");
+            }
+
+            TextArea ta = new TextArea(texto.toString());
             ta.setEditable(false);
             ta.setWrapText(true);
             ta.setPrefRowCount(16);

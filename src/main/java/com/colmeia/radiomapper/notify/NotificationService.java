@@ -55,9 +55,18 @@ public final class NotificationService {
      * Os campos de tempo já vêm formatados: quem monta o e-mail não deveria
      * precisar saber de fuso horário nem de como se escreve "4 d 3 h".
      */
+    /**
+     * O que será impresso sobre um rádio.
+     *
+     * <p>{@code backAt} e {@code downtime} só fazem sentido num evento de
+     * retorno, e {@code uptime} só num de queda. Ambos viajam no mesmo registro
+     * porque o template é quem escolhe o que citar: inventar dois tipos de
+     * evento obrigaria a duplicar toda a montagem para ganhar nada.
+     */
     private record Event(String name, String host, String point, String vendor,
                          String mac, String error, LocalDateTime at,
-                         String fellAt, String lastUpAt, String uptime) {}
+                         String fellAt, String lastUpAt, String uptime,
+                         String backAt, String downtime) {}
 
     private static final class RadioState {
         int consecutiveDown;
@@ -173,22 +182,35 @@ public final class NotificationService {
         // rádio ainda não tem registro (primeira execução), sai texto honesto
         // em vez de zero, que pareceria dado real.
         RadioHistory.Entry h = RadioHistory.INSTANCE.get(r.getId());
-        String fellAt, lastUp, uptime;
+        String fellAt, lastUp, uptime, backAt, downtime;
         if (h == null) {
             fellAt = RadioHistory.stamp(java.time.Instant.now(), "-");
             lastUp = "sem registro anterior";
             uptime = "sem registro anterior";
+            backAt = RadioHistory.stamp(java.time.Instant.now(), "-");
+            downtime = "sem registro anterior";
         } else {
             fellAt = RadioHistory.stamp(h.lastDownAt, "-");
             lastUp = RadioHistory.stamp(h.lastUpAt, "nunca visto online");
             uptime = h.lastUptimeSec > 0
                     ? RadioHistory.humanDuration(h.lastUptimeSec)
                     : "sem registro anterior";
+
+            // O histórico já foi atualizado antes desta chamada (o
+            // MainController roda observe() primeiro), então num retorno o
+            // lastUpAt é o instante em que voltou, e o intervalo até o
+            // lastDownAt é quanto tempo ficou fora.
+            backAt = RadioHistory.stamp(h.lastUpAt, "-");
+            downtime = (h.lastDownAt != null && h.lastUpAt != null
+                        && h.lastUpAt.isAfter(h.lastDownAt))
+                    ? RadioHistory.humanDuration(
+                            Duration.between(h.lastDownAt, h.lastUpAt).getSeconds())
+                    : "sem registro anterior";
         }
 
         return new Event(nz(nome), nz(r.getHost()), nz(p.getName()),
                 String.valueOf(r.getVendor()), nz(r.getMac()), nz(r.getLastError()), at,
-                fellAt, lastUp, uptime);
+                fellAt, lastUp, uptime, backAt, downtime);
     }
 
     /** Abre (ou mantém) a janela de agregação. */
@@ -219,17 +241,22 @@ public final class NotificationService {
         }
 
         if (!downs.isEmpty()) {
-            dispatch(c, proj, downs, c.getSubjectTemplate(), c.getBodyTemplate(), "queda");
+            dispatch(c, proj, downs, c.getSubjectTemplate(), c.getBodyTemplate(),
+                     c.getLineTemplate(), "queda");
         }
         if (!ups.isEmpty()) {
-            dispatch(c, proj, ups, c.getRecoverySubjectTemplate(), c.getBodyTemplate(), "retorno");
+            // Assunto, corpo E linha do retorno. Antes o corpo vinha do
+            // template de queda: o e-mail chegava dizendo "voltaram" no
+            // assunto e "pararam de responder" no texto.
+            dispatch(c, proj, ups, c.getRecoverySubjectTemplate(), c.getRecoveryBodyTemplate(),
+                     c.getRecoveryLineTemplate(), "retorno");
         }
     }
 
     private void dispatch(MailConfig c, String proj, List<Event> events,
-                          String subjectTpl, String bodyTpl, String kind) {
-        String subject = render(subjectTpl, c, proj, events);
-        String body = render(bodyTpl, c, proj, events);
+                          String subjectTpl, String bodyTpl, String lineTpl, String kind) {
+        String subject = render(subjectTpl, lineTpl, proj, events);
+        String body = render(bodyTpl, lineTpl, proj, events);
         try {
             transport.send(c, subject, body);
             Log.info("Notificacao de %s enviada (%d radio(s))", kind, events.size());
@@ -242,11 +269,11 @@ public final class NotificationService {
     // ------------------------ Templates ------------------------
 
     /** Expande os placeholders de um template de assunto/corpo. */
-    static String render(String template, MailConfig c, String projectName, List<Event> events) {
+    static String render(String template, String lineTemplate, String projectName, List<Event> events) {
         StringBuilder lista = new StringBuilder();
         for (Event e : events) {
             if (lista.length() > 0) lista.append('\n');
-            lista.append(renderLine(c.getLineTemplate(), e));
+            lista.append(renderLine(lineTemplate, e));
         }
         LocalDateTime when = events.isEmpty() ? LocalDateTime.now() : events.get(0).at();
 
@@ -272,6 +299,8 @@ public final class NotificationService {
         out = out.replace("{caiu}", e.fellAt());
         out = out.replace("{ultimoOnline}", e.lastUpAt());
         out = out.replace("{tempoOnline}", e.uptime());
+        out = out.replace("{voltou}", e.backAt());
+        out = out.replace("{tempoForaDoAr}", e.downtime());
         out = out.replace("{hora}", e.at().format(D_HORA));
         out = out.replace("{data}", e.at().format(D_DATA));
         return out;
@@ -286,13 +315,22 @@ public final class NotificationService {
         List<Event> fake = List.of(
                 new Event("Torre Centro", "10.0.0.11", "POP Centro", "MIKROTIK_V6",
                           "aa:bb:cc:dd:ee:01", "timeout", LocalDateTime.now(),
-                          agora, agora, RadioHistory.humanDuration(372_600)),
+                          agora, agora, RadioHistory.humanDuration(372_600),
+                          agora, RadioHistory.humanDuration(1_845)),
                 new Event("Cliente 204", "10.0.3.204", "Bairro Sul", "UBIQUITI_AIROS8",
                           "aa:bb:cc:dd:ee:02", "conexao recusada", LocalDateTime.now(),
-                          agora, agora, RadioHistory.humanDuration(8_130)));
+                          agora, agora, RadioHistory.humanDuration(8_130),
+                          agora, RadioHistory.humanDuration(240)));
+
+        // A prévia do retorno precisa usar os templates do retorno: antes ela
+        // mostrava o corpo da queda, e por isso o defeito passou despercebido
+        // em quem conferiu a prévia antes de ligar o alerta.
         String subj = render(recovery ? c.getRecoverySubjectTemplate() : c.getSubjectTemplate(),
-                             c, projectName, fake);
-        String body = render(c.getBodyTemplate(), c, projectName, fake);
+                             recovery ? c.getRecoveryLineTemplate() : c.getLineTemplate(),
+                             projectName, fake);
+        String body = render(recovery ? c.getRecoveryBodyTemplate() : c.getBodyTemplate(),
+                             recovery ? c.getRecoveryLineTemplate() : c.getLineTemplate(),
+                             projectName, fake);
         return "Assunto: " + subj + "\n\n" + body;
     }
 
