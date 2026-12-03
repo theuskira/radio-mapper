@@ -77,10 +77,15 @@ public final class PointDetailsDialog {
             list.getChildren().add(empty);
         } else {
             for (Radio r : np.getRadios()) {
-                list.getChildren().add(buildRadioRow(r, s, editor, project, () -> {
-                    s.close();
-                    if (onChanged != null) onChanged.run();
-                }));
+                list.getChildren().add(buildRadioRow(r, s, editor, project,
+                        // Editar fecha: o diálogo foi substituído pelo editor.
+                        () -> {
+                            s.close();
+                            if (onChanged != null) onChanged.run();
+                        },
+                        // Marcar a caixa de alerta, não: fechar a janela a cada
+                        // clique impediria de ajustar vários rádios seguidos.
+                        () -> { if (onChanged != null) onChanged.run(); }));
             }
         }
 
@@ -103,10 +108,26 @@ public final class PointDetailsDialog {
     private static HBox buildRadioRow(Radio r, Window owner,
                                        Function<Radio, Boolean> editor,
                                        com.colmeia.radiomapper.model.Project project,
-                                       Runnable onEditRefresh) {
+                                       Runnable onEditRefresh,
+                                       Runnable onAlertaMudou) {
         Circle dot = new Circle(7, colorFor(r.getStatus()));
         dot.setStroke(Color.WHITE);
         dot.setStrokeWidth(1.5);
+
+        // Mesma caixa da lista lateral: quem abre os detalhes do ponto para
+        // conferir os rádios também quer ver, ali mesmo, quais avisam por
+        // e-mail — sem ter que lembrar de outra tela.
+        javafx.scene.control.CheckBox alerta = new javafx.scene.control.CheckBox();
+        alerta.setSelected(r.isMonitored());
+        alerta.setTooltip(new javafx.scene.control.Tooltip(
+                "Receber e-mail quando este rádio cair ou voltar"));
+        alerta.setOnAction(e -> {
+            r.setMonitored(alerta.isSelected());
+            // O serviço precisa esquecer a contagem de quedas deste rádio;
+            // ver a explicação em MainController.alternarAlerta.
+            com.colmeia.radiomapper.notify.NotificationService.INSTANCE.reset();
+            if (onAlertaMudou != null) onAlertaMudou.run();
+        });
 
         String name = (r.getName() == null || r.getName().isBlank()) ? r.getHost() : r.getName();
         Label primary = new Label(name);
@@ -151,7 +172,7 @@ public final class PointDetailsDialog {
 
         Region spacer = new Region(); spacer.setMinWidth(8);
 
-        HBox row = new HBox(10, dot, texts, spacer, stations, open, edit);
+        HBox row = new HBox(10, alerta, dot, texts, spacer, stations, open, edit);
         row.setAlignment(Pos.CENTER_LEFT);
         row.setPadding(new Insets(6, 8, 6, 8));
         row.setStyle("-fx-background-color: rgba(0,0,0,0.04); -fx-background-radius: 6;");

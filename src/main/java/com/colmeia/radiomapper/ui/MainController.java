@@ -34,6 +34,7 @@ import javafx.scene.control.*;
 import javafx.scene.input.Clipboard;
 import javafx.scene.input.ClipboardContent;
 import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.HBox;
 import javafx.stage.FileChooser;
 import javafx.stage.Stage;
 import javafx.stage.Window;
@@ -149,6 +150,7 @@ public class MainController {
         mapPane.projectProperty().set(project);
         pointsList.setItems(pointsObs);
         radiosList.setItems(radiosObs);
+        radiosList.setCellFactory(lv -> new RadioDoPontoCell());
         routersList.setItems(routersObs);
         // Roteador fora do ar precisa saltar da lista pelo mesmo motivo que um
         // radio: e o que se procura quando algo parou de funcionar.
@@ -704,6 +706,75 @@ public class MainController {
             } catch (NumberFormatException ignored) {}
         }
         return a.compareToIgnoreCase(b);
+    }
+
+    /**
+     * Linha da lista "Rádios do ponto": uma caixa de alerta e o nome do rádio.
+     *
+     * <h3>Por que a caixa fica aqui</h3>
+     * Quem decide se um rádio merece alerta está olhando para o ponto — sabe
+     * que aquela torre é crítica e que o cliente avulso ao lado não é. Antes
+     * essa escolha só existia numa tela separada (Ferramentas ▸ Rádios
+     * monitorados), longe do contexto que a justifica, e olhando para a lista
+     * do ponto não havia como saber quais rádios iam mandar e-mail.
+     *
+     * <h3>onAction, e não um ouvinte da propriedade</h3>
+     * {@code setSelected} durante a reciclagem da célula dispararia um ouvinte
+     * de {@code selectedProperty} e gravaria no rádio errado — o ListView
+     * reaproveita a mesma célula para itens diferentes ao rolar. O
+     * {@code onAction} só dispara com clique de gente.
+     */
+    private class RadioDoPontoCell extends ListCell<Radio> {
+
+        private final CheckBox alerta = new CheckBox();
+        private final Label texto = new Label();
+        private final HBox linha = new HBox(8, alerta, texto);
+
+        RadioDoPontoCell() {
+            linha.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+            alerta.setTooltip(new Tooltip(
+                    "Receber e-mail quando este rádio cair ou voltar"));
+            alerta.setOnAction(e -> {
+                Radio r = getItem();
+                if (r == null) return;
+                alternarAlerta(r, alerta.isSelected());
+            });
+        }
+
+        @Override
+        protected void updateItem(Radio r, boolean empty) {
+            super.updateItem(r, empty);
+            if (empty || r == null) {
+                setText(null);
+                setGraphic(null);
+                return;
+            }
+            alerta.setSelected(r.isMonitored());
+            texto.setText(r.toString());
+            // Sem alerta o rádio não some da lista nem muda de cor de status;
+            // só fica claro que ele não vai avisar ninguém.
+            texto.setStyle(r.isMonitored() ? "" : "-fx-text-fill: #888;");
+            setText(null);
+            setGraphic(linha);
+        }
+    }
+
+    /**
+     * Liga ou desliga o alerta de um rádio, de qualquer tela.
+     *
+     * <p>Zera o estado do {@link NotificationService} pelo mesmo motivo que a
+     * tela de rádios monitorados: um rádio que sai do alerta e volta depois
+     * não pode carregar a contagem de quedas antiga, senão o primeiro
+     * resultado ruim dispararia e-mail como se nada tivesse mudado.
+     */
+    void alternarAlerta(Radio r, boolean ligado) {
+        if (r == null) return;
+        r.setMonitored(ligado);
+        NotificationService.INSTANCE.reset();
+        radiosList.refresh();
+        String nome = (r.getName() == null || r.getName().isBlank()) ? r.getHost() : r.getName();
+        setStatus(ligado ? "Alerta por e-mail ligado para " + nome + "."
+                         : "Alerta por e-mail desligado para " + nome + ".");
     }
 
     /** Linha da lista global: nome + IP + vendor + ponto; offline em vermelho. */

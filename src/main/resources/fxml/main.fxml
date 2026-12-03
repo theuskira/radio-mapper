@@ -126,7 +126,10 @@
                 <Button text="Remover" onAction="#onRemovePoint"/>
             </HBox>
             <Separator/>
-            <Label text="Rádios do ponto" style="-fx-font-weight: bold;"/>
+            <HBox spacing="6" alignment="CENTER_LEFT">
+                <Label text="Rádios do ponto" style="-fx-font-weight: bold;"/>
+                <Label text="(marcado = avisa por e-mail)" style="-fx-text-fill: #777; -fx-font-size: 10;"/>
+            </HBox>
             <ListView fx:id="radiosList" prefHeight="160"/>
             <HBox spacing="4">
                 <Button text="Adicionar" onAction="#onAddRadio"/>
