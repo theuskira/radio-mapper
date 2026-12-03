@@ -86,8 +86,10 @@ public final class MailSender {
             Log.info("E-mail enviado para %d destinatario(s): %s", to.size(), subject);
 
         } catch (jakarta.mail.AuthenticationFailedException ex) {
-            throw new SendException("Servidor recusou usuario/senha. Em Gmail e Microsoft 365, "
-                    + "use uma senha de aplicativo, nao a senha da conta.", ex);
+            // O texto cru vai para o log mesmo que a tela mostre a versao
+            // resumida: e ele que resolve a duvida quando ninguem entende o erro.
+            Log.warn("SMTP recusou a autenticacao: %s", ex.getMessage());
+            throw new SendException(explicarRecusa(ex), ex);
         } catch (jakarta.mail.MessagingException ex) {
             throw new SendException(humanize(ex), ex);
         }
@@ -101,6 +103,52 @@ public final class MailSender {
         } catch (UnsupportedEncodingException ex) {
             return new InternetAddress(cfg.getFrom());
         }
+    }
+
+    /**
+     * Explica a recusa de autenticação <b>sem engolir o que o servidor disse</b>.
+     *
+     * <h3>O que esta mensagem fazia de errado</h3>
+     * Antes, qualquer recusa virava "use uma senha de aplicativo". Era um
+     * palpite, e num caso comum era um palpite <b>errado</b>: quando o
+     * Microsoft 365 responde que o SMTP AUTH está desligado para a organização,
+     * senha de aplicativo nenhuma resolve — não é problema de credencial, é
+     * política do tenant. O usuário ficava gerando senhas que jamais iriam
+     * funcionar, sem nunca ver a frase do servidor que explicava tudo.
+     *
+     * <p>O código 535 do Exchange Online já vem com o motivo escrito. Agora ele
+     * é lido, traduzido quando reconhecido, e repetido na íntegra em qualquer
+     * caso — porque um servidor que diga algo que não previmos aqui ainda
+     * precisa chegar inteiro em quem vai resolver.
+     */
+    static String explicarRecusa(jakarta.mail.AuthenticationFailedException ex) {
+        String cru = ex.getMessage() == null ? "" : ex.getMessage().trim();
+        String m = cru.toLowerCase();
+
+        String diagnostico;
+        if (m.contains("smtpclientauthentication is disabled") && m.contains("tenant")) {
+            diagnostico = "O SMTP autenticado está desligado para a ORGANIZAÇÃO inteira. "
+                    + "Senha de aplicativo não resolve: é política do tenant. "
+                    + "O TI precisa rodar Set-TransportConfig -SmtpClientAuthenticationDisabled $false.";
+        } else if (m.contains("smtpclientauthentication is disabled")) {
+            diagnostico = "O SMTP autenticado está desligado para ESTA CAIXA. "
+                    + "O TI habilita em Usuários ativos > Email > Gerenciar aplicativos de email, "
+                    + "ou com Set-CASMailbox -SmtpClientAuthenticationDisabled $false.";
+        } else if (m.contains("basic authentication")
+                || m.contains("authentication unsuccessful")
+                // O Gmail recusa com outra frase; o conselho da senha de
+                // aplicativo vale igual, e e o caso em que ele realmente ajuda.
+                || m.contains("username and password not accepted")) {
+            diagnostico = "Usuário ou senha recusados. Com verificação em duas etapas, "
+                    + "use uma senha de aplicativo em vez da senha da conta — "
+                    + "e confirme que o usuário é o endereço completo.";
+        } else {
+            diagnostico = "O servidor recusou usuário/senha.";
+        }
+
+        // A frase do servidor vai junto, sempre: e ela que o TI vai querer ler.
+        return cru.isEmpty() ? diagnostico
+                             : diagnostico + "\n\nResposta do servidor:\n" + cru;
     }
 
     /** Traduz as falhas mais comuns para algo acionável. */
