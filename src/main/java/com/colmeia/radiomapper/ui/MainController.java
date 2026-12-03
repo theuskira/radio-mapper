@@ -328,8 +328,15 @@ public class MainController {
         // listas. So faz sentido com feixe definido, entao some sozinho.
         radiosList.getSelectionModel().selectedItemProperty()
                 .addListener((o, a, b) -> showProfile(b));
+        // Selecionar na lista geral leva as outras listas junto: a geral
+        // mistura radios de todos os pontos, e so o nome do radio nao diz onde
+        // ele esta. Sem isto, achar o equipamento na lista significava abrir
+        // ponto por ponto ate encontrar.
         allRadiosList.getSelectionModel().selectedItemProperty()
-                .addListener((o, a, b) -> showProfile(b));
+                .addListener((o, a, b) -> {
+                    showProfile(b);
+                    revelarOndeEsta(b);
+                });
 
         refreshAll();
 
@@ -1606,6 +1613,30 @@ public class MainController {
         RadioHistoryDialog.show(mainWindow());
     }
 
+    @FXML private void onPingMonitor() {
+        PingMonitorDialog.show(mainWindow(), project);
+    }
+
+    /**
+     * Batiza o projeto. Ate agora nao havia como: o nome nascia provisorio e
+     * assim ficava, e era ele que saia no corpo do e-mail de alerta.
+     */
+    @FXML private void onProjectName() {
+        String atual = project.getName() == null ? "" : project.getName();
+        javafx.scene.control.TextInputDialog td = new javafx.scene.control.TextInputDialog(
+                com.colmeia.radiomapper.model.Project.SEM_NOME.equals(atual) ? "" : atual);
+        td.initOwner(mainWindow());
+        td.setTitle("Nome do projeto");
+        td.setHeaderText("Como esta rede se chama. E o que aparece nos e-mails de alerta.");
+        td.setContentText("Nome:");
+        td.showAndWait().ifPresent(novo -> {
+            String limpo = novo.trim();
+            project.setName(limpo.isEmpty()
+                    ? com.colmeia.radiomapper.model.Project.SEM_NOME : limpo);
+            setStatus("Projeto: " + project.getName());
+        });
+    }
+
     @FXML private void onMonitoredRadios() {
         if (MonitoredRadiosDialog.show(mainWindow(), project)) {
             // Rádio que saiu do monitoramento não deve carregar histórico de
@@ -1840,6 +1871,32 @@ public class MainController {
      * listener que abre o perfil, e assim o mapa e o painel lateral ficam
      * mostrando a mesma coisa, sem dois caminhos para o mesmo estado.
      */
+    /**
+     * Mostra onde o rádio escolhido na lista geral está: seleciona o ponto
+     * dele, recarrega os rádios daquele ponto e marca o mesmo rádio ali.
+     *
+     * <h3>Por que não dispara de volta</h3>
+     * Isto mexe em {@code pointsList} e {@code radiosList}, que têm seus
+     * próprios ouvintes — mas nenhum deles escreve na lista geral, então a
+     * cadeia termina aqui. Se um dia alguém ligar o caminho inverso, vai
+     * precisar de guarda contra reentrância; hoje ela seria peso morto.
+     */
+    private void revelarOndeEsta(Radio r) {
+        if (r == null) return;
+        NetworkPoint np = project.findPointOfRadio(r.getId()).orElse(null);
+        if (np == null) {
+            // Nao deveria acontecer: a lista geral e montada varrendo os
+            // pontos. Sobra o caso de um radio com id vazio ou repetido, em
+            // que a busca por id erra o alvo. Avisar e melhor que o clique
+            // simplesmente nao fazer nada.
+            setStatus("Este rádio não está vinculado a nenhum ponto.");
+            return;
+        }
+        selectRadioFromMap(np, r);
+        pointsList.scrollTo(np);
+        setStatus("Rádio em: " + np.getName());
+    }
+
     private void selectRadioFromMap(NetworkPoint np, Radio r) {
         if (np == null || r == null) return;
         pointsList.getSelectionModel().select(np);
@@ -2636,6 +2693,9 @@ public class MainController {
         step("encerrar cache de tiles", TileCache.INSTANCE::shutdown);
         step("encerrar relevo", TerrainTiles.INSTANCE::shutdown);
         step("encerrar notificacoes", NotificationService.INSTANCE::shutdown);
+        // Grava as ultimas amostras antes de morrer: o flush periodico pode
+        // estar a ate 20s da ultima medida.
+        step("encerrar monitor de ping", com.colmeia.radiomapper.ping.PingMonitor.INSTANCE::shutdown);
         step("gravar historico", RadioHistory.INSTANCE::flush);
     }
 
@@ -2683,7 +2743,9 @@ public class MainController {
         NetworkPoint pt = at != null ? at : project.findPointOfRadio(r.getId()).orElse(null);
         if (pt != null) mapPane.beginBeamPreview(r, pt);
         try {
-            return RadioDialog.show(r, mainWindow(), mapPane::redrawBeams, focusBeamTab, project);
+            // pt vai explicito: num radio recem-criado ele ainda nao esta no
+            // projeto, e so quem chamou sabe para qual ponto ele vai.
+            return RadioDialog.show(r, mainWindow(), mapPane::redrawBeams, focusBeamTab, project, pt);
         } finally {
             mapPane.endBeamPreview();
         }

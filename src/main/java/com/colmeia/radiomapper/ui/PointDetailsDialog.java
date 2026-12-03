@@ -143,7 +143,9 @@ public final class PointDetailsDialog {
         edit.setOnAction(e -> {
             boolean changed = (editor != null)
                     ? Boolean.TRUE.equals(editor.apply(r))
-                    : RadioDialog.show(r, owner);
+                    // Com o projeto, o cabeçalho do editor consegue dizer em
+                    // que ponto o rádio está.
+                    : RadioDialog.show(r, owner, null, false, project);
             if (changed && onEditRefresh != null) onEditRefresh.run();
         });
 

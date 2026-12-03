@@ -69,6 +69,8 @@
                                 <MenuItem text="Remover a imagem ativa" onAction="#onRemoveImage"/>
                             </items>
                         </Menu>
+                        <MenuItem text="Nome do projeto..." onAction="#onProjectName"/>
+                        <SeparatorMenuItem/>
                         <MenuItem text="Ir para coordenadas..." onAction="#onGoToCoords" accelerator="Shortcut+G"/>
                         <MenuItem text="Ir para a área do levantamento" onAction="#onZoomToSurvey"/>
                         <MenuItem text="Limpar alcances simulados" onAction="#onClearSimulatedBeams"/>
@@ -93,6 +95,7 @@
                         <MenuItem text="Notificações por e-mail..." onAction="#onMailSettings"/>
                         <MenuItem text="Rádios monitorados..." onAction="#onMonitoredRadios"/>
                         <MenuItem text="Histórico dos rádios..." onAction="#onRadioHistory"/>
+                        <MenuItem text="Monitor de ping..." onAction="#onPingMonitor"/>
                         <SeparatorMenuItem/>
                         <MenuItem text="Log..." onAction="#onShowLog"/>
                     </items>

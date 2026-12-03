@@ -56,10 +56,47 @@ public final class RadioDialog {
     public static boolean show(Radio radio, Window owner, Runnable onPreview,
                                boolean focusBeamTab,
                                com.colmeia.radiomapper.model.Project project) {
+        return show(radio, owner, onPreview, focusBeamTab, project, null);
+    }
+
+    /**
+     * Onde este rádio está cadastrado, para o cabeçalho.
+     *
+     * <h3>Por que isto faltava</h3>
+     * O diálogo dizia só "Dados do rádio". Aberto pela lista geral — que
+     * mistura rádios de todos os pontos — não havia como saber de qual lugar
+     * era aquele equipamento sem fechar a janela e procurar. Num projeto com
+     * o mesmo nome de rádio repetido em vários pontos, dava para editar o
+     * errado sem perceber.
+     *
+     * @param ponto informado explicitamente por quem está <b>criando</b> um
+     *              rádio: nesse caso ele ainda não pertence a ponto nenhum, e
+     *              a busca pelo projeto não acharia nada.
+     */
+    private static String ondeEsta(com.colmeia.radiomapper.model.Project project,
+                                   com.colmeia.radiomapper.model.NetworkPoint ponto,
+                                   Radio radio) {
+        com.colmeia.radiomapper.model.NetworkPoint p = ponto;
+        if (p == null && project != null) {
+            p = project.findPointOfRadio(radio.getId()).orElse(null);
+        }
+        if (p != null) return "Dados do rádio  ·  ponto: " + p.getName();
+
+        // Sem projeto em mãos a resposta honesta é "não sei", e não um silêncio
+        // que o usuário leria como "não está em lugar nenhum".
+        return project == null
+                ? "Dados do rádio"
+                : "Dados do rádio  ·  ainda não vinculado a um ponto";
+    }
+
+    public static boolean show(Radio radio, Window owner, Runnable onPreview,
+                               boolean focusBeamTab,
+                               com.colmeia.radiomapper.model.Project project,
+                               com.colmeia.radiomapper.model.NetworkPoint ponto) {
         Dialog<ButtonType> dlg = new Dialog<>();
         if (owner != null) dlg.initOwner(owner);
         dlg.setTitle("Rádio");
-        dlg.setHeaderText("Dados do rádio");
+        dlg.setHeaderText(ondeEsta(project, ponto, radio));
         dlg.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
 
         // ---- Aba "Geral" ----
