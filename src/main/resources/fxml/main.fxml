@@ -88,6 +88,8 @@
                     <items>
                         <MenuItem text="Configurações..." onAction="#onSettings" accelerator="Shortcut+Comma"/>
                         <SeparatorMenuItem/>
+                        <MenuItem text="Modelos de rádio..." onAction="#onRadioModels"/>
+                        <SeparatorMenuItem/>
                         <MenuItem text="Notificações por e-mail..." onAction="#onMailSettings"/>
                         <MenuItem text="Rádios monitorados..." onAction="#onMonitoredRadios"/>
                         <MenuItem text="Histórico dos rádios..." onAction="#onRadioHistory"/>

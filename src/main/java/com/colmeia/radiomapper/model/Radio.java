@@ -213,6 +213,24 @@ public class Radio {
     /** Tem plano vertical definido o bastante para desenhar um perfil? */
     public boolean hasVerticalBeam() { return getBeamVerticalWidthDeg() > 0; }
 
+    /**
+     * Menor ganho de antena aceito no cadastro, em dBi.
+     *
+     * <b>Ganho NEGATIVO e normal</b> em antena interna de tablet e celular: o
+     * elemento e pequeno demais para a frequencia e fica embutido junto de
+     * tela, bateria e mao do usuario, entao o conjunto costuma render de -5 a
+     * +2 dBi. Cortar em zero -- como os campos faziam -- obrigava a cadastrar
+     * um tablet como se ele tivesse antena de 0 dBi, o que deixa a estimativa
+     * OTIMISTA justamente no lado que ja e o fraco do enlace.
+     *
+     * O piso em -10 e folga: abaixo disso nao e mais antena ruim, e erro de
+     * digitacao. Mesmo piso da potencia de transmissao, por simetria.
+     */
+    public static final double GANHO_MIN_DBI = -10;
+
+    /** Maior ganho aceito, em dBi. Parabolica grande de 5 GHz chega perto de 40. */
+    public static final double GANHO_MAX_DBI = 50;
+
     public double getAntennaGainDbi() { return antennaGainDbi; }
     public void setAntennaGainDbi(double v) { this.antennaGainDbi = v; }
 

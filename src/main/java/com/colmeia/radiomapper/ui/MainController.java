@@ -10,7 +10,7 @@ import com.colmeia.radiomapper.geo.TileCache;
 import com.colmeia.radiomapper.history.RadioHistory;
 import com.colmeia.radiomapper.geo.TileSource;
 import com.colmeia.radiomapper.io.AutoSaver;
-import com.colmeia.radiomapper.io.ImageLoader;
+import com.colmeia.radiomapper.io.FotoBlocos;
 import com.colmeia.radiomapper.notify.NotificationService;
 import com.colmeia.radiomapper.io.ProjectIO;
 import com.colmeia.radiomapper.model.ImageLayer;
@@ -63,9 +63,9 @@ public class MainController {
     @FXML private Label statusLabel;
     @FXML private CheckMenuItem autoSyncMenu;
     /**
-     * Ãšnico controle de exibiÃ§Ã£o que sobrou no menu: Ã© um MODO de trabalho
-     * transitÃ³rio, nÃ£o uma preferÃªncia. Tipo de mapa, feixes e opÃ§Ãµes da
-     * sobreposiÃ§Ã£o vivem em Ferramentas > ConfiguraÃ§Ãµes.
+     * Ãšnico controle de exibição que sobrou no menu: é um MODO de trabalho
+     * transitório, não uma preferência. Tipo de mapa, feixes e opções da
+     * sobreposição vivem em Ferramentas > Configurações.
      */
     @FXML private CheckMenuItem imageAdjustItem;
     @FXML private javafx.scene.control.Menu imageMenu;
@@ -139,7 +139,7 @@ public class MainController {
     private final AutoSaver autoSaver = new AutoSaver(
             () -> project,
             name -> setStatus("Salvo automaticamente em " + name
-                    + " Ã s " + LocalTime.now().format(HHMMSS) + "."));
+                    + " às " + LocalTime.now().format(HHMMSS) + "."));
 
     @FXML
     public void initialize() {
@@ -185,7 +185,7 @@ public class MainController {
             if (np != null) locatePoint(np);
         });
 
-        // Clique direito nas duas listas: editar, abrir no navegador, estaÃ§Ãµes.
+        // Clique direito nas duas listas: editar, abrir no navegador, estações.
         installRadioMenu(radiosList);
         installRadioMenu(allRadiosList);
 
@@ -203,7 +203,7 @@ public class MainController {
         // Lista global de radios: items + sort + cell colorida
         allRadiosList.setItems(allRadiosObs);
         allRadiosList.setCellFactory(lv -> new AllRadiosCell());
-        allRadiosSort.getItems().setAll("Nome", "IP/Host", "Status (offline 1Âº)", "Por ponto");
+        allRadiosSort.getItems().setAll("Nome", "IP/Host", "Status (offline 1º)", "Por ponto");
         allRadiosSort.getSelectionModel().select(0);
         allRadiosSort.valueProperty().addListener((o, a, b) -> refreshAllRadios());
 
@@ -333,9 +333,9 @@ public class MainController {
 
         refreshAll();
 
-        // Restaura o Ãºltimo projeto aberto e o estado do auto-sync.
+        // Restaura o último projeto aberto e o estado do auto-sync.
         // Adiado para depois do initialize() para garantir que setStatus/Alert
-        // tenham uma Scene vÃ¡lida (mainWindow() depende disso).
+        // tenham uma Scene válida (mainWindow() depende disso).
         Platform.runLater(() -> {
             restoreSession();
             autoSaver.start();   // depois de restaurar, para nao gravar por cima
@@ -343,10 +343,10 @@ public class MainController {
     }
 
     /**
-     * Projeto vazio jÃ¡ com o mapa base e a Ã¡rea que o usuÃ¡rio vinha usando.
-     * Um projeto carregado do disco traz os seus prÃ³prios valores e nÃ£o passa
-     * por aqui â€” o basemap define o sistema de coordenadas dos pontos, entÃ£o
-     * ele pertence ao projeto; isto Ã© sÃ³ o ponto de partida de um projeto novo.
+     * Projeto vazio já com o mapa base e a área que o usuário vinha usando.
+     * Um projeto carregado do disco traz os seus próprios valores e não passa
+     * por aqui â€” o basemap define o sistema de coordenadas dos pontos, então
+     * ele pertence ao projeto; isto é só o ponto de partida de um projeto novo.
      */
     private Project newProjectWithDefaults() {
         Project p = new Project();
@@ -379,7 +379,7 @@ public class MainController {
                     autoSaver.setTarget(f.toPath().equals(AutoSaver.WORKSPACE) ? null : f);
                     int totalRadios = project.getPoints().stream().mapToInt(p -> p.getRadios().size()).sum();
                     setStatus("Projeto restaurado: " + f.getName());
-                    Log.info("Projeto restaurado: %s (%d pontos, %d rÃ¡dios, %d links)",
+                    Log.info("Projeto restaurado: %s (%d pontos, %d rádios, %d links)",
                             f.getAbsolutePath(), project.getPoints().size(), totalRadios,
                             project.getLinks().size());
                     // Silencioso: se a imagem sumiu do disco, isso vai para o
@@ -390,7 +390,7 @@ public class MainController {
                     Log.warn("Falha ao restaurar %s: %s", f.getAbsolutePath(), ex.getMessage());
                 }
             } else {
-                Log.info("Projeto anterior nÃ£o encontrado: %s", last);
+                Log.info("Projeto anterior não encontrado: %s", last);
             }
         }
         if (Settings.autoSync()) {
@@ -401,8 +401,8 @@ public class MainController {
 
     /**
      * Menu do clique direito no mapa vazio. Recebe a coordenada de mundo
-     * clicada, e Ã© por isso que as aÃ§Ãµes sÃ£o "aqui" â€” criar ponto, centralizar
-     * e aproximar usam o lugar exato onde o cursor estava, nÃ£o o centro da tela.
+     * clicada, e é por isso que as ações são "aqui" â€” criar ponto, centralizar
+     * e aproximar usam o lugar exato onde o cursor estava, não o centro da tela.
      */
     private ContextMenu buildMapContextMenu(Point2D world) {
         ContextMenu menu = new ContextMenu();
@@ -426,8 +426,8 @@ public class MainController {
         menu.getItems().addAll(novo, new SeparatorMenuItem(),
                 centralizar, aproximar, afastar, enquadrar);
 
-        // Coordenada sÃ³ existe de verdade em modo mapa; em modo imagem seria
-        // um par de pixels, que nÃ£o serve para colar em GPS nem em chamado.
+        // Coordenada só existe de verdade em modo mapa; em modo imagem seria
+        // um par de pixels, que não serve para colar em GPS nem em chamado.
         if (mapMode) {
             MenuItem copiar = new MenuItem("Copiar coordenadas");
             copiar.setOnAction(e -> {
@@ -455,13 +455,26 @@ public class MainController {
         feixes.setOnAction(e -> mapPane.beamsVisibleProperty().set(feixes.isSelected()));
 
         menu.getItems().addAll(new SeparatorMenuItem(), base, feixes);
+
+        // O lobo simulado e' desenhado por cima do feixe e NAO recebe clique
+        // (e' mouse-transparent), entao o clique direito sobre ele cai aqui
+        // quando o radio nao tem feixe cadastrado embaixo. Sem esta entrada,
+        // tirar aquele lobo exigiria achar o item la' no menu "Exibir".
+        if (mapPane.hasSimulatedBeams()) {
+            int n = mapPane.simulatedBeamCount();
+            MenuItem limpar = new MenuItem(n == 1
+                    ? "Remover o alcance simulado do mapa"
+                    : "Remover os " + n + " alcances simulados do mapa");
+            limpar.setOnAction(e -> onClearSimulatedBeams());
+            menu.getItems().addAll(new SeparatorMenuItem(), limpar);
+        }
         return menu;
     }
 
     private ContextMenu buildPointContextMenu(NetworkPoint np) {
         ContextMenu menu = new ContextMenu();
 
-        MenuItem details = new MenuItem("Detalhes / rÃ¡dios...");
+        MenuItem details = new MenuItem("Detalhes / rádios...");
         details.setOnAction(e -> PointDetailsDialog.show(np,
                 mapPane.getScene().getWindow(),
                 () -> { radiosObs.setAll(np.getRadios()); mapPane.redraw(); },
@@ -494,7 +507,7 @@ public class MainController {
             });
         });
 
-        MenuItem addRadio = new MenuItem("Adicionar rÃ¡dio...");
+        MenuItem addRadio = new MenuItem("Adicionar rádio...");
         addRadio.setOnAction(e -> {
             Radio r = new Radio();
             if (editRadio(r, np)) {
@@ -502,7 +515,7 @@ public class MainController {
                 radiosObs.setAll(np.getRadios());
                 refreshAllRadios();
                 mapPane.redraw();
-                Log.info("RÃ¡dio adicionado: %s @ %s no ponto \"%s\"",
+                Log.info("Rádio adicionado: %s @ %s no ponto \"%s\"",
                         r.getVendor(), r.getHost(), np.getName());
             }
         });
@@ -513,21 +526,43 @@ public class MainController {
         });
         openAll.setDisable(np.getRadios().isEmpty());
 
-        // Submenu "Conectados ao rÃ¡dio": para cada rÃ¡dio do ponto, abre um
-        // diÃ¡logo com a lista de vizinhos retornada pelo prÃ³prio rÃ¡dio.
-        Menu connections = new Menu("Conectados ao rÃ¡dio");
+        // Submenu "Conectados ao rádio": para cada rádio do ponto, abre um
+        // diálogo com a lista de vizinhos retornada pelo próprio rádio.
+        Menu connections = new Menu("Conectados ao rádio");
         if (np.getRadios().isEmpty()) {
-            MenuItem empty = new MenuItem("(sem rÃ¡dios neste ponto)");
+            MenuItem empty = new MenuItem("(sem rádios neste ponto)");
             empty.setDisable(true);
             connections.getItems().add(empty);
         } else {
             for (Radio r : np.getRadios()) {
                 String label = (r.getName() == null || r.getName().isBlank())
                         ? (r.getHost() == null || r.getHost().isBlank() ? "(sem nome)" : r.getHost())
-                        : r.getName() + "  Â·  " + r.getHost();
+                        : r.getName() + "  ·  " + r.getHost();
                 MenuItem mi = new MenuItem(label);
                 mi.setOnAction(e -> RadioConnectionsDialog.show(r, project, mainWindow()));
                 connections.getItems().add(mi);
+            }
+        }
+
+        // Submenu "APs ao alcance": a pergunta de quem CHEGA num lugar com um
+        // equipamento na mao -- "daqui, o que eu pego?". Vale para qualquer
+        // radio do ponto, mas foi feito pensando em dispositivo movel (tablet,
+        // radio de veiculo) cadastrado como um ponto onde ele estaria.
+        Menu alcance = new Menu("APs ao alcance");
+        if (np.getRadios().isEmpty()) {
+            MenuItem vazio = new MenuItem("(sem rádios neste ponto)");
+            vazio.setDisable(true);
+            alcance.getItems().add(vazio);
+        } else {
+            for (Radio r : np.getRadios()) {
+                String label = (r.getName() == null || r.getName().isBlank())
+                        ? (r.getHost() == null || r.getHost().isBlank()
+                                ? "(sem nome)" : r.getHost())
+                        : r.getName();
+                MenuItem mi = new MenuItem(label);
+                mi.setOnAction(e -> ApsAoAlcanceDialog.show(r, np, project,
+                        elevation, mainWindow()));
+                alcance.getItems().add(mi);
             }
         }
 
@@ -535,12 +570,12 @@ public class MainController {
         remove.setOnAction(e -> {
             project.getPoints().remove(np);
             refreshAll();
-            Log.warn("Ponto removido: %s (%d rÃ¡dios)", np.getName(), np.getRadios().size());
+            Log.warn("Ponto removido: %s (%d rádios)", np.getName(), np.getRadios().size());
         });
 
         menu.getItems().addAll(details, new SeparatorMenuItem(),
                 coords, copiarCoord, moveTo,
-                new SeparatorMenuItem(), rename, addRadio, connections, openAll,
+                new SeparatorMenuItem(), rename, addRadio, connections, alcance, openAll,
                 new SeparatorMenuItem(), remove);
         return menu;
     }
@@ -561,7 +596,7 @@ public class MainController {
     private void toggleFullMap() {
         fullMap = !fullMap;
         setChromeVisible(!fullMap);
-        Log.info("Modo \"sÃ³ mapa\": %s", fullMap ? "ligado" : "desligado");
+        Log.info("Modo \"só mapa\": %s", fullMap ? "ligado" : "desligado");
     }
 
     private void setChromeVisible(boolean visible) {
@@ -614,7 +649,7 @@ public class MainController {
         if (sel == null) sel = "Nome";
         switch (sel) {
             case "IP/Host" -> cmp = (a, b) -> compareHost(a.getHost(), b.getHost());
-            case "Status (offline 1Âº)" -> cmp = (a, b) -> {
+            case "Status (offline 1º)" -> cmp = (a, b) -> {
                 int sa = statusOrder(a.getStatus()), sb = statusOrder(b.getStatus());
                 if (sa != sb) return sa - sb;
                 return safe(a.getName()).compareToIgnoreCase(safe(b.getName()));
@@ -637,7 +672,7 @@ public class MainController {
             else if (r.getStatus() == RadioStatus.DOWN) down++;
         }
         if (allRadiosSummary != null) {
-            allRadiosSummary.setText(String.format("(%d total Â· %d online Â· %d offline)",
+            allRadiosSummary.setText(String.format("(%d total · %d online · %d offline)",
                     all.size(), up, down));
         }
     }
@@ -676,7 +711,7 @@ public class MainController {
             }
             String point = project.findPointOfRadio(r.getId()).map(NetworkPoint::getName).orElse("â€”");
             String name = (r.getName() == null || r.getName().isBlank()) ? r.getHost() : r.getName();
-            setText(String.format("%-15s  %s  Â·  %s  Â·  [%s]",
+            setText(String.format("%-15s  %s  ·  %s  ·  [%s]",
                     safe(r.getHost()), name, r.getVendor(), point));
             switch (r.getStatus()) {
                 case DOWN -> setStyle("-fx-text-fill: white; -fx-background-color: #b00020; -fx-font-weight: bold;");
@@ -692,7 +727,7 @@ public class MainController {
         autoSaver.backupWorkspaceBeforeReset();
         autoSaver.setTarget(null);
         project = newProjectWithDefaults();
-        mapPane.setImage(null);
+        mapPane.limparImagens();
         // O levantamento pertencia ao projeto anterior: mante-lo faria o
         // relevo do projeto novo vir de uma area que ele nao conhece.
         plyElevation = null;
@@ -1096,7 +1131,7 @@ public class MainController {
         // que ficou fora dela.
         janela3D = Terrain3DView.show(mainWindow(), elevation, np, r, outroPonto, outroRadio,
                 coberturas.isEmpty() ? null : coberturas, project.getBasemap(),
-                mapPane.currentImages(), project.getImages(), mapPane.surveyRings(),
+                mapPane.currentOrtos(), project.getImages(), mapPane.surveyRings(),
                 // paraSinal, e nao de(): no 3D o cone tem que ir ate onde o
                 // sinal vai. O numero do cadastro serve ao setor do mapa, e
                 // aqui daria um cone de 40 m numa antena que cobre 2,5 km.
@@ -1109,6 +1144,28 @@ public class MainController {
     private static String nomeDoRadio(Radio r) {
         if (r.getName() != null && !r.getName().isBlank()) return r.getName();
         return r.getHost() == null || r.getHost().isBlank() ? "r\u00e1dio" : r.getHost();
+    }
+
+    /**
+     * Tira do mapa o alcance simulado de UM radio.
+     *
+     * Limpa tambem o retrato guardado dele: sem isso o proximo "simular"
+     * devolveria o resultado do cache, e o usuario que acabou de tirar o lobo
+     * da tela o veria voltar identico, sem conta nenhuma -- parecendo que o
+     * programa ignorou a remocao.
+     */
+    private void removerAlcanceDe(Radio r) {
+        if (r == null) return;
+        mapPane.setSimulatedBeam(r.getId(), null);
+        simAssinatura.remove(r.getId());
+        simResultado.remove(r.getId());
+        simParametros.remove(r.getId());
+        atualizar3D();
+        mapPane.redrawBeams();
+        setStatus("Alcance simulado de " + nomeDoRadio(r) + " removido do mapa."
+                + (mapPane.hasSimulatedBeams()
+                        ? " Restam " + mapPane.simulatedBeamCount() + "." : ""));
+        Log.info("Alcance simulado removido: %s", nomeDoRadio(r));
     }
 
     @FXML private void onClearSimulatedBeams() {
@@ -1140,7 +1197,7 @@ public class MainController {
 
     // ------------------------ Menu: Ferramentas / Exibir / Ajuda ------------------------
 
-    /** Liga os botÃµes de carregar arquivo da tela de configuraÃ§Ãµes. */
+    /** Liga os botões de carregar arquivo da tela de configurações. */
     private final SettingsDialog.Hooks settingsHooks = new SettingsDialog.Hooks() {
         @Override public void loadImage(Runnable onDone) {
             pickAndLoadImage(onDone);
@@ -1174,7 +1231,7 @@ public class MainController {
             project.setPlyPath("");
             project.setPlyUtmZone(0);
             project.setPlyCellSizeM(0);
-            setStatus("Levantamento removido â€” o relevo volta Ã s fontes seguintes.");
+            setStatus("Levantamento removido â€” o relevo volta às fontes seguintes.");
         }
         @Override public com.colmeia.radiomapper.geo.PlyElevation currentPly() {
             return plyElevation;
@@ -1192,7 +1249,7 @@ public class MainController {
     /**
      * Passa a usar este levantamento e anota no projeto como ele foi lido.
      *
-     * O caminho sozinho nÃ£o permite reabrir: sem o CRS e o fuso a releitura
+     * O caminho sozinho não permite reabrir: sem o CRS e o fuso a releitura
      * teria que adivinhar, e adivinhar diferente colocaria o relevo em outro
      * lugar. Ver {@link #loadProjectPlyAsync}.
      */
@@ -1245,10 +1302,10 @@ public class MainController {
     /**
      * Recarrega o levantamento apontado pelo projeto, se ainda existir.
      *
-     * Em segundo plano e em silÃªncio: milhÃµes de pontos levam alguns segundos
-     * e a abertura do projeto nÃ£o deve travar por causa disso. Falha vai para
-     * o log e para a barra de status â€” o relevo simplesmente cai na prÃ³xima
-     * fonte da cadeia, que Ã© o comportamento correto quando o arquivo sumiu.
+     * Em segundo plano e em silêncio: milhões de pontos levam alguns segundos
+     * e a abertura do projeto não deve travar por causa disso. Falha vai para
+     * o log e para a barra de status â€” o relevo simplesmente cai na próxima
+     * fonte da cadeia, que é o comportamento correto quando o arquivo sumiu.
      */
     private void loadProjectPlyAsync() {
         plyElevation = null;
@@ -1260,7 +1317,7 @@ public class MainController {
         File f = new File(path);
         if (!f.isFile()) {
             Log.warn("Levantamento do projeto nao encontrado: %s", path);
-            setStatus("Levantamento do projeto nÃ£o encontrado: " + f.getName());
+            setStatus("Levantamento do projeto não encontrado: " + f.getName());
             return;
         }
 
@@ -1276,7 +1333,7 @@ public class MainController {
                 Log.warn("Levantamento %s sem fuso gravado no projeto e sem CRS declarado "
                         + "no arquivo â€” carregue de novo pelas configuracoes.", f.getName());
                 setStatus("Levantamento " + f.getName() + " precisa ser carregado de novo "
-                        + "(o projeto nÃ£o guarda o fuso).");
+                        + "(o projeto não guarda o fuso).");
                 return;
             }
             crs = det.crs(); zona = det.utmZone(); sul = det.south();
@@ -1356,8 +1413,8 @@ public class MainController {
             NotificationService.INSTANCE.reloadConfig();
             var cfg = NotificationService.INSTANCE.config();
             setStatus(cfg.isEnabled()
-                    ? "NotificaÃ§Ãµes por e-mail ativas (" + cfg.getRecipients().size() + " destinatÃ¡rio(s))."
-                    : "NotificaÃ§Ãµes por e-mail desativadas.");
+                    ? "Notificações por e-mail ativas (" + cfg.getRecipients().size() + " destinatário(s))."
+                    : "Notificações por e-mail desativadas.");
         }
     }
 
@@ -1372,32 +1429,32 @@ public class MainController {
     }
 
     /**
-     * Reaplica a georreferÃªncia sob demanda â€” Ãºtil quando a opÃ§Ã£o automÃ¡tica
-     * estÃ¡ desligada, ou depois de mexer na imagem sem querer.
+     * Reaplica a georreferência sob demanda â€” útil quando a opção automática
+     * está desligada, ou depois de mexer na imagem sem querer.
      */
     @FXML private void onApplyGeoreference() {
         if (!project.isMapMode()) {
-            error("Sem mapa base", "Escolha um mapa base primeiro: sem ele nÃ£o hÃ¡ "
+            error("Sem mapa base", "Escolha um mapa base primeiro: sem ele não há "
                     + "sistema de coordenadas onde encaixar a imagem.");
             return;
         }
         ImageLayer camada = camadaAtiva();
         String p = camada == null ? "" : camada.getPath();
         if (p.isBlank()) {
-            error("Sem imagem", "Este projeto nÃ£o tem imagem de fundo carregada.");
+            error("Sem imagem", "Este projeto não tem imagem de fundo carregada.");
             return;
         }
         File f = new File(p);
         if (!f.isFile()) {
-            error("Arquivo nÃ£o encontrado", "A imagem do projeto nÃ£o estÃ¡ mais em: " + p);
+            error("Arquivo não encontrado", "A imagem do projeto não está mais em: " + p);
             return;
         }
-        // Ignora a preferÃªncia: aqui o usuÃ¡rio pediu explicitamente.
+        // Ignora a preferência: aqui o usuário pediu explicitamente.
         boolean wasAuto = Settings.geotiffAuto();
         Settings.setGeotiffAuto(true);
         try {
             if (!applyGeoreference(f, camada)) {
-                setStatus("A imagem nÃ£o traz coordenadas utilizÃ¡veis â€” encaixe manual.");
+                setStatus("A imagem não traz coordenadas utilizáveis â€” encaixe manual.");
             }
             syncImageMenu();
         } finally {
@@ -1408,8 +1465,8 @@ public class MainController {
     /** Reencaixa a imagem sobre os pontos, para quando ela "se perde". */
     @FXML private void onResetImagePlacement() {
         if (!project.isMapMode()) {
-            error("Sem mapa base", "O reenquadramento sÃ³ existe com mapa base: "
-                    + "sem ele a imagem Ã© o prÃ³prio mapa e jÃ¡ ocupa tudo.");
+            error("Sem mapa base", "O reenquadramento só existe com mapa base: "
+                    + "sem ele a imagem é o próprio mapa e já ocupa tudo.");
             return;
         }
         ImageLayer camada = camadaAtiva();
@@ -1425,8 +1482,8 @@ public class MainController {
     }
 
     /**
-     * Diz se um arquivo Ã© foto aÃ©rea ou modelo de elevaÃ§Ã£o. JÃ¡ vem apontado
-     * para a imagem do projeto, se houver â€” que Ã© o caso mais comum de dÃºvida.
+     * Diz se um arquivo é foto aérea ou modelo de elevação. Já vem apontado
+     * para a imagem do projeto, se houver â€” que é o caso mais comum de dúvida.
      */
     @FXML private void onInspectRaster() {
         ImageLayer camada = camadaAtiva();
@@ -1529,19 +1586,35 @@ public class MainController {
                                                 : " foi para tr\u00e1s."));
     }
 
+    /**
+     * Cadastro dos modelos de radio: a configuracao de RF e feixe que se repete
+     * na frota, usada para montar uma rede do zero sem redigitar tudo.
+     *
+     * Fica em Ferramentas, e nao no menu de um radio, porque o catalogo e'
+     * global -- ele precisa existir antes de o projeto ter qualquer radio.
+     */
+    @FXML private void onRadioModels() {
+        if (ModelosRadioDialog.show(mainWindow())) {
+            int n = com.colmeia.radiomapper.io.CatalogoModelos.INSTANCE.quantos();
+            setStatus(n == 0 ? "Nenhum modelo de rádio cadastrado."
+                    : n + (n == 1 ? " modelo de rádio cadastrado."
+                                  : " modelos de rádio cadastrados."));
+        }
+    }
+
     @FXML private void onRadioHistory() {
         RadioHistoryDialog.show(mainWindow());
     }
 
     @FXML private void onMonitoredRadios() {
         if (MonitoredRadiosDialog.show(mainWindow(), project)) {
-            // RÃ¡dio que saiu do monitoramento nÃ£o deve carregar histÃ³rico de
+            // Rádio que saiu do monitoramento não deve carregar histórico de
             // quedas antigo se for remarcado depois.
             NotificationService.INSTANCE.reset();
             long on = project.getPoints().stream()
                     .flatMap(p -> p.getRadios().stream())
                     .filter(Radio::isMonitored).count();
-            setStatus("RÃ¡dios monitorados: " + on + ".");
+            setStatus("Rádios monitorados: " + on + ".");
         }
     }
 
@@ -1571,9 +1644,9 @@ public class MainController {
      * Troca o mapa base do projeto.
      *
      * Entrar ou sair do modo mapa muda o SIGNIFICADO de x/y dos pontos (pixels
-     * da imagem vs metros de Mercator). Reinterpretar coordenadas em silÃªncio
-     * jogaria os pontos para o outro lado do planeta, entÃ£o quando hÃ¡ pontos
-     * marcados o usuÃ¡rio decide explicitamente o que fazer com eles.
+     * da imagem vs metros de Mercator). Reinterpretar coordenadas em silêncio
+     * jogaria os pontos para o outro lado do planeta, então quando há pontos
+     * marcados o usuário decide explicitamente o que fazer com eles.
      */
     private void applyBasemap(TileSource s) {
         if (s == project.getBasemap()) return;
@@ -1588,12 +1661,12 @@ public class MainController {
             a.initOwner(mainWindow());
             a.setTitle("Mudar o modo do mapa");
             a.setHeaderText(s.isMap()
-                    ? "Passar para mapa geogrÃ¡fico"
+                    ? "Passar para mapa geográfico"
                     : "Voltar para somente imagem");
             a.setContentText(String.format(
                     "Este projeto tem %d ponto(s) com coordenadas em %s.\n\n"
-                    + "No modo novo as coordenadas passam a ser %s, entÃ£o os pontos "
-                    + "existentes vÃ£o aparecer em lugares sem sentido atÃ© serem "
+                    + "No modo novo as coordenadas passam a ser %s, então os pontos "
+                    + "existentes vão aparecer em lugares sem sentido até serem "
                     + "reposicionados.\n\nO que fazer com eles?",
                     project.getPoints().size(),
                     project.isMapMode() ? "metros de Mercator" : "pixels da imagem",
@@ -1660,7 +1733,7 @@ public class MainController {
         pickAndLoadImage(null);
     }
 
-    /** Escolhe e carrega a imagem de fundo. Compartilhado com a tela de configuraÃ§Ãµes. */
+    /** Escolhe e carrega a imagem de fundo. Compartilhado com a tela de configurações. */
     private void pickAndLoadImage(Runnable onDone) {
         FileChooser fc = new FileChooser();
         fc.setTitle("Abrir imagem de fundo");
@@ -1677,50 +1750,65 @@ public class MainController {
         project.getImages().add(camada);
         camadaAtivaId = camada.getId();
 
-        loadImageAsync(f, camada, true, li -> {
+        loadImageAsync(f, camada, true, fonte -> {
             setStatus("Imagem: " + f.getName()
-                    + "  (" + (int) li.worldWidth() + "x" + (int) li.worldHeight() + ")");
-            Log.info("Imagem carregada: %s (%.0fx%.0f)",
-                    f.getAbsolutePath(), li.worldWidth(), li.worldHeight());
+                    + "  (" + fonte.largura() + "x" + fonte.altura() + ")");
+            Log.info("Imagem carregada: %s (%dx%d)",
+                    f.getAbsolutePath(), fonte.largura(), fonte.altura());
             if (onDone != null) onDone.run();
         });
     }
 
     /**
-     * Carrega e aplica a imagem SEM travar a interface.
+     * Abre a imagem SEM travar a interface.
      *
-     * Decodificar um GeoTIFF de centenas de megapixels leva segundos; fazer
-     * isso na thread do JavaFX congelava a janela inteira atÃ© terminar â€” era
-     * exatamente o travamento ao abrir TIFF. Agora a leitura vai para uma
-     * thread prÃ³pria e a janela mostra um "aguarde" enquanto isso.
+     * <p>O que roda na thread de fundo agora é só a ABERTURA: numa ortofoto
+     * com pirâmide interna isso é a leitura dos cabeçalhos, questão de
+     * milissegundos, porque os pixels passaram a vir por blocos conforme o
+     * mapa os pede (ver {@code FotoBlocos}). Antes aqui se decodificava a
+     * imagem inteira â€” os segundos de espera ao abrir um TIFF de voo.
+     *
+     * <p>O "aguarde" só aparece se a abertura passar de meio segundo, o que na
+     * prática acontece apenas em arquivo sem pirâmide interna (PNG, JPG, TIFF
+     * de uma resolução só), que ainda precisa ser lido de uma vez. Uma janela
+     * modal piscando por 20 ms só atrapalharia.
      *
      * @param reportError false para carregamentos silenciosos (restaurar
-     *                    sessÃ£o), onde um diÃ¡logo de erro seria intrusivo
-     * @param onOk        roda na thread do JavaFX, com a imagem jÃ¡ aplicada
+     *                    sessão), onde um diálogo de erro seria intrusivo
+     * @param onOk        roda na thread do JavaFX, com a imagem já aplicada
      */
     private void loadImageAsync(File f, ImageLayer camada, boolean reportError,
-                                Consumer<ImageLoader.Loaded> onOk) {
+                                Consumer<FotoBlocos.Fonte> onOk) {
         BusyDialog busy = new BusyDialog(mainWindow(),
-                "Carregando " + f.getName() + "...\nImagens grandes podem demorar alguns segundos.");
+                "Abrindo " + f.getName() + "...");
+        final boolean[] encerrado = { false };
+        javafx.animation.PauseTransition espera =
+                new javafx.animation.PauseTransition(javafx.util.Duration.millis(500));
+        espera.setOnFinished(e -> { if (!encerrado[0]) busy.show(); });
 
-        Task<ImageLoader.Loaded> task = new Task<>() {
-            @Override protected ImageLoader.Loaded call() throws Exception {
-                return ImageLoader.load(f);
+        Task<FotoBlocos.Fonte> task = new Task<>() {
+            @Override protected FotoBlocos.Fonte call() throws Exception {
+                return FotoBlocos.abrir(f);
             }
         };
 
-        task.setOnSucceeded(ev -> {
+        Runnable fecharAviso = () -> {
+            encerrado[0] = true;
+            espera.stop();
             busy.close();
-            ImageLoader.Loaded li = task.getValue();
-            mapPane.setLayerImage(camada.getId(), li.image(),
-                    li.worldWidth(), li.worldHeight());
+        };
+
+        task.setOnSucceeded(ev -> {
+            fecharAviso.run();
+            FotoBlocos.Fonte fonte = task.getValue();
+            mapPane.setLayerFonte(camada.getId(), fonte);
             if (!applyGeoreference(f, camada)) placeOverlayIfNeeded(camada);
             atualizarCamadas();
-            if (onOk != null) onOk.accept(li);
+            if (onOk != null) onOk.accept(fonte);
         });
 
         task.setOnFailed(ev -> {
-            busy.close();
+            fecharAviso.run();
             Throwable ex = task.getException();
             String msg = ex == null ? "erro desconhecido" : ex.getMessage();
             Log.error("Falha ao abrir imagem %s: %s", f.getAbsolutePath(), msg);
@@ -1730,25 +1818,25 @@ public class MainController {
         Thread t = new Thread(task, "image-loader");
         t.setDaemon(true);
         t.start();
-        busy.show();
+        espera.play();
     }
 
     /**
-     * Primeira colocaÃ§Ã£o da imagem sobre o mapa: centrada na Ã¡rea visÃ­vel,
+     * Primeira colocação da imagem sobre o mapa: centrada na área visível,
      * ocupando 60% da largura. Sem isso ela nasceria com tamanho zero, ou no
-     * meio do AtlÃ¢ntico, e o usuÃ¡rio teria que caÃ§Ã¡-la para poder ajustar.
+     * meio do Atlântico, e o usuário teria que caçá-la para poder ajustar.
      */
     /**
-     * Mostra (ou esconde) o perfil lateral do feixe do rÃ¡dio selecionado.
+     * Mostra (ou esconde) o perfil lateral do feixe do rádio selecionado.
      *
-     * SÃ³ faz sentido para rÃ¡dio com feixe configurado: sem alcance e sem
-     * abertura nÃ£o hÃ¡ o que cortar contra o relevo. O painel Ã© escondido com
-     * managed=false para nÃ£o ocupar espaÃ§o quando nÃ£o tem conteÃºdo.
+     * Só faz sentido para rádio com feixe configurado: sem alcance e sem
+     * abertura não há o que cortar contra o relevo. O painel é escondido com
+     * managed=false para não ocupar espaço quando não tem conteúdo.
      */
     /**
-     * Clique num feixe do mapa: seleciona o ponto e o rÃ¡dio nas listas.
+     * Clique num feixe do mapa: seleciona o ponto e o rádio nas listas.
      *
-     * NÃ£o chama showProfile() direto â€” selecionar na lista jÃ¡ dispara o
+     * Não chama showProfile() direto â€” selecionar na lista já dispara o
      * listener que abre o perfil, e assim o mapa e o painel lateral ficam
      * mostrando a mesma coisa, sem dois caminhos para o mesmo estado.
      */
@@ -1886,10 +1974,10 @@ public class MainController {
     }
 
     /**
-     * O rÃ¡dio do outro lado de um enlace ativo, ou null.
+     * O rádio do outro lado de um enlace ativo, ou null.
      *
-     * Enlaces obsoletos (stale) sÃ£o ignorados: perfilar um caminho que nÃ£o
-     * existe mais sÃ³ confundiria.
+     * Enlaces obsoletos (stale) são ignorados: perfilar um caminho que não
+     * existe mais só confundiria.
      */
     private Link linkOf(Radio r) {
         for (Link l : project.getLinks()) {
@@ -1908,7 +1996,7 @@ public class MainController {
 
     /** Recarrega TODAS as imagens do projeto que ainda existam no disco. */
     private void loadProjectImageAsync(boolean reportError) {
-        mapPane.setImage(null);
+        mapPane.limparImagens();
         for (ImageLayer camada : new java.util.ArrayList<>(project.getImages())) {
             carregarCamada(camada, reportError);
         }
@@ -1921,14 +2009,14 @@ public class MainController {
         File img = new File(p);
         if (!img.isFile()) {
             Log.warn("Imagem do projeto nao encontrada: %s", p);
-            if (reportError) setStatus("Imagem do projeto nÃ£o encontrada: " + p);
+            if (reportError) setStatus("Imagem do projeto não encontrada: " + p);
             return;
         }
         loadImageAsync(img, camada, reportError, null);
     }
 
     /**
-     * Posiciona a imagem pelas coordenadas do prÃ³prio GeoTIFF.
+     * Posiciona a imagem pelas coordenadas do próprio GeoTIFF.
      *
      * @return true se conseguiu â€” nesse caso quem chama NÃƒO deve cair no
      *         posicionamento manual centrado na tela
@@ -1936,7 +2024,7 @@ public class MainController {
     private boolean applyGeoreference(File f, ImageLayer camada) {
         if (!project.isMapMode() || !Settings.geotiffAuto() || camada == null) return false;
 
-        // Fuso escolhido Ã  mÃ£o numa carga anterior deste projeto: aplica direto,
+        // Fuso escolhido à mão numa carga anterior deste projeto: aplica direto,
         // sem perguntar de novo a cada abertura.
         // O fuso escolhido \u00e0 m\u00e3o fica na CAMADA: cada voo pode ter
         // sido entregue num CRS, e guardar um s\u00f3 no projeto fazia a
@@ -1948,7 +2036,7 @@ public class MainController {
         GeoTiffReader.Bounds b;
         try {
             var opt = GeoTiffReader.read(f, override);
-            if (opt.isEmpty()) return false;       // imagem comum, sem georreferÃªncia
+            if (opt.isEmpty()) return false;       // imagem comum, sem georreferência
             b = opt.get();
         } catch (GeoTiffReader.NotGeoreferenced ex) {
             Log.warn("GeoTIFF nao utilizavel (%s): EPSG=%d â€” %s",
@@ -1959,9 +2047,9 @@ public class MainController {
                         ex.modelBounds()[1], ex.modelBounds()[3]);
             }
 
-            // Se os nÃºmeros tÃªm cara de UTM, o sistema pode ser informado Ã 
-            // mÃ£o â€” o catÃ¡logo EPSG Ã© grande demais para enumerar, mas o fuso
-            // o usuÃ¡rio sabe (ou confere pela latitude/longitude resultante).
+            // Se os números têm cara de UTM, o sistema pode ser informado à
+            // mão â€” o catálogo EPSG é grande demais para enumerar, mas o fuso
+            // o usuário sabe (ou confere pela latitude/longitude resultante).
             if (ex.looksLikeUtm()) {
                 double hintLat = project.isMapMode() ? mapPane.centerLat() : project.getViewLat();
                 double hintLon = project.isMapMode() ? mapPane.centerLon() : project.getViewLon();
@@ -1979,11 +2067,11 @@ public class MainController {
 
             Alert a = new Alert(Alert.AlertType.WARNING);
             a.initOwner(mainWindow());
-            a.setTitle("GeorreferÃªncia nÃ£o utilizada");
-            a.setHeaderText("A imagem tem coordenadas, mas nÃ£o consegui aplicÃ¡-las");
+            a.setTitle("Georreferência não utilizada");
+            a.setHeaderText("A imagem tem coordenadas, mas não consegui aplicá-las");
             a.setContentText(ex.getMessage()
                     + "\n\nA imagem foi encaixada sobre os pontos para ajuste manual."
-                    + "\n\nO detalhe tÃ©cnico tambÃ©m foi registrado no log "
+                    + "\n\nO detalhe técnico também foi registrado no log "
                     + "(Ferramentas > Log).");
             a.showAndWait();
             return false;
@@ -2006,8 +2094,8 @@ public class MainController {
         camada.setGeoreferenced(true);
 
         atualizarCamadas();
-        // Leva a cÃ¢mera atÃ© a imagem: nÃ£o adianta posicionar certo se o
-        // usuÃ¡rio continua olhando para o outro lado do planeta.
+        // Leva a câmera até a imagem: não adianta posicionar certo se o
+        // usuário continua olhando para o outro lado do planeta.
         mapPane.fitToWorldRect(o.getX(), o.getY(), o.getWidth(), o.getHeight());
 
         String msg = "Imagem posicionada pelo GeoTIFF (" + b.crs() + ").";
@@ -2025,9 +2113,9 @@ public class MainController {
         double aspect = mapPane.imageAspectRatio();
         o.setOpacity(Settings.imageDefaultOpacity());
 
-        // Prioridade: os EQUIPAMENTOS. Eles estÃ£o em coordenada real e nÃ£o se
-        // movem; a imagem sem georreferÃªncia Ã© que vai atÃ© eles. Mover a
-        // cÃ¢mera atÃ© a imagem, como era antes, tirava os pontos de vista.
+        // Prioridade: os EQUIPAMENTOS. Eles estão em coordenada real e não se
+        // movem; a imagem sem georreferência é que vai até eles. Mover a
+        // câmera até a imagem, como era antes, tirava os pontos de vista.
         var pts = project.getPoints();
         if (!pts.isEmpty()) {
             double minX = Double.MAX_VALUE, minY = Double.MAX_VALUE;
@@ -2037,13 +2125,13 @@ public class MainController {
                 minY = Math.min(minY, np.getY()); maxY = Math.max(maxY, np.getY());
             }
 
-            // Com margem, para os pontos das bordas nÃ£o ficarem na quina da
-            // imagem. Ponto Ãºnico (ou todos juntos) nÃ£o define extensÃ£o, entÃ£o
+            // Com margem, para os pontos das bordas não ficarem na quina da
+            // imagem. Ponto único (ou todos juntos) não define extensão, então
             // cai num tamanho de bairro.
             double needW = Math.max((maxX - minX) * 1.3, 500);
             double needH = Math.max((maxY - minY) * 1.3, 500);
 
-            // MantÃ©m a proporÃ§Ã£o e garante que a imagem cubra todos os pontos.
+            // Mantém a proporção e garante que a imagem cubra todos os pontos.
             double w = (needW / needH > aspect) ? needW : needH * aspect;
             o.placeCentered((minX + maxX) / 2, (minY + maxY) / 2, w, aspect);
 
@@ -2055,7 +2143,7 @@ public class MainController {
             return;
         }
 
-        // Sem pontos nÃ£o hÃ¡ o que priorizar: centraliza na Ã¡rea visÃ­vel.
+        // Sem pontos não há o que priorizar: centraliza na área visível.
         Point2D c = mapPane.viewCenterWorld();
         double span = mapPane.viewWorldWidth() * 0.6;
         if (span <= 0) return;
@@ -2077,7 +2165,7 @@ public class MainController {
             autoSaver.setTarget(f);
             int totalRadios = project.getPoints().stream().mapToInt(p -> p.getRadios().size()).sum();
             setStatus("Projeto carregado: " + f.getName());
-            Log.info("Projeto carregado: %s (%d pontos, %d rÃ¡dios, %d links)",
+            Log.info("Projeto carregado: %s (%d pontos, %d rádios, %d links)",
                     f.getAbsolutePath(), project.getPoints().size(), totalRadios, project.getLinks().size());
             loadProjectImageAsync(true);
             loadProjectPlyAsync();
@@ -2113,13 +2201,13 @@ public class MainController {
     /**
      * Pergunta o nome e cria o ponto na coordenada informada. Serve tanto ao
      * modo "clique para posicionar" quanto ao "criar ponto aqui" do menu de
-     * contexto â€” o segundo Ã© um clique a menos para o mesmo resultado.
+     * contexto â€” o segundo é um clique a menos para o mesmo resultado.
      */
     private void createPointAt(Point2D world) {
         TextInputDialog dlg = new TextInputDialog("Ponto " + (project.getPoints().size() + 1));
         dlg.initOwner(mainWindow());
         dlg.setHeaderText("Nome do ponto de rede");
-        dlg.setContentText("PosiÃ§Ã£o: " + describePosition(world));
+        dlg.setContentText("Posição: " + describePosition(world));
         Optional<String> r = dlg.showAndWait();
         if (r.isEmpty() || r.get().isBlank()) {
             setStatus("Cancelado.");
@@ -2134,8 +2222,8 @@ public class MainController {
     }
 
     /**
-     * PosiÃ§Ã£o em linguagem humana. Em modo mapa, metros de Mercator nÃ£o dizem
-     * nada a ninguÃ©m â€” o que se confere contra um GPS Ã© latitude/longitude.
+     * Posição em linguagem humana. Em modo mapa, metros de Mercator não dizem
+     * nada a ninguém â€” o que se confere contra um GPS é latitude/longitude.
      */
     private String describePosition(Point2D world) {
         if (project.isMapMode()) {
@@ -2145,11 +2233,11 @@ public class MainController {
         return String.format("(%.0f, %.0f)", world.getX(), world.getY());
     }
 
-    /** Arrasta o mapa atÃ© o ponto selecionado na lista. */
+    /** Arrasta o mapa até o ponto selecionado na lista. */
     @FXML private void onLocatePoint() {
         NetworkPoint np = pointsList.getSelectionModel().getSelectedItem();
         if (np == null) {
-            setStatus("Selecione um ponto na lista para localizÃ¡-lo.");
+            setStatus("Selecione um ponto na lista para localizá-lo.");
             return;
         }
         locatePoint(np);
@@ -2158,8 +2246,8 @@ public class MainController {
     /**
      * Move um ponto para uma coordenada digitada, em vez de arrastar.
      *
-     * Arrastar Ã© impreciso quando a coordenada veio de um GPS ou de um
-     * relatÃ³rio. Se o ponto faz parte de uma seleÃ§Ã£o mÃºltipla, o grupo inteiro
+     * Arrastar é impreciso quando a coordenada veio de um GPS ou de um
+     * relatório. Se o ponto faz parte de uma seleção múltipla, o grupo inteiro
      * anda junto, preservando o arranjo relativo entre eles.
      */
     /** Abre a tela de coordenadas do ponto: copiar de la, ou colar para mover. */
@@ -2233,7 +2321,7 @@ public class MainController {
     private void movePointToCoords(NetworkPoint np) {
         if (!project.isMapMode()) {
             error("Sem mapa base", "Mover por coordenada exige mapa base: sem ele as "
-                    + "posiÃ§Ãµes sÃ£o pixels da imagem, nÃ£o latitude e longitude.");
+                    + "posições são pixels da imagem, não latitude e longitude.");
             return;
         }
         double lat = Mercator.latOfWorldY(np.getY());
@@ -2285,7 +2373,7 @@ public class MainController {
         if (np == null) return;
         project.getPoints().remove(np);
         refreshAll();
-        Log.warn("Ponto removido: %s (%d rÃ¡dios)", np.getName(), np.getRadios().size());
+        Log.warn("Ponto removido: %s (%d rádios)", np.getName(), np.getRadios().size());
     }
 
     @FXML private void onAddRadio() {
@@ -2297,7 +2385,7 @@ public class MainController {
             radiosObs.setAll(np.getRadios());
             refreshAllRadios();
             mapPane.redraw();
-            Log.info("RÃ¡dio adicionado: %s @ %s no ponto \"%s\"", r.getVendor(), r.getHost(), np.getName());
+            Log.info("Rádio adicionado: %s @ %s no ponto \"%s\"", r.getVendor(), r.getHost(), np.getName());
         }
     }
 
@@ -2308,13 +2396,13 @@ public class MainController {
             radiosList.refresh();
             refreshAllRadios();
             mapPane.redraw();
-            Log.info("RÃ¡dio editado: %s @ %s", r.getVendor(), r.getHost());
+            Log.info("Rádio editado: %s @ %s", r.getVendor(), r.getHost());
         }
     }
 
     /**
-     * RÃ¡dio selecionado, olhando primeiro a lista do ponto e depois a lista
-     * geral. As duas estÃ£o na tela ao mesmo tempo, e o usuÃ¡rio pode ter
+     * Rádio selecionado, olhando primeiro a lista do ponto e depois a lista
+     * geral. As duas estão na tela ao mesmo tempo, e o usuário pode ter
      * selecionado em qualquer uma delas.
      */
     private Radio selectedRadio() {
@@ -2325,21 +2413,21 @@ public class MainController {
     @FXML private void onOpenRadioBrowser() {
         Radio r = selectedRadio();
         if (r == null) {
-            setStatus("Selecione um rÃ¡dio para abrir no navegador.");
+            setStatus("Selecione um rádio para abrir no navegador.");
             return;
         }
         if (r.getHost() == null || r.getHost().isBlank()) {
-            setStatus("Este rÃ¡dio nÃ£o tem host/IP cadastrado.");
+            setStatus("Este rádio não tem host/IP cadastrado.");
             return;
         }
         openRadioInBrowser(r);
     }
 
-    /** AÃ§Ãµes de rÃ¡dio no clique direito, para as duas listas. */
+    /** Ações de rádio no clique direito, para as duas listas. */
     private ContextMenu buildRadioListMenu(Radio r) {
         ContextMenu menu = new ContextMenu();
 
-        MenuItem edit = new MenuItem("Editar rÃ¡dio...");
+        MenuItem edit = new MenuItem("Editar rádio...");
         edit.setOnAction(e -> {
             NetworkPoint at = project.findPointOfRadio(r.getId()).orElse(null);
             if (editRadio(r, at)) {
@@ -2353,7 +2441,7 @@ public class MainController {
         browser.setDisable(r.getHost() == null || r.getHost().isBlank());
         browser.setOnAction(e -> openRadioInBrowser(r));
 
-        MenuItem stations = new MenuItem("EstaÃ§Ãµes conectadas...");
+        MenuItem stations = new MenuItem("Estações conectadas...");
         stations.setDisable(r.getHost() == null || r.getHost().isBlank());
         stations.setOnAction(e -> RadioConnectionsDialog.show(r, project, mainWindow()));
 
@@ -2361,7 +2449,7 @@ public class MainController {
         return menu;
     }
 
-    /** Liga o menu de contexto numa lista de rÃ¡dios. */
+    /** Liga o menu de contexto numa lista de rádios. */
     private void installRadioMenu(ListView<Radio> list) {
         list.setContextMenu(null);
         list.setOnContextMenuRequested(ev -> {
@@ -2425,12 +2513,12 @@ public class MainController {
         np.getRadios().remove(r);
         radiosObs.setAll(np.getRadios());
         refreshAllRadios();
-        Log.warn("RÃ¡dio removido: %s @ %s do ponto \"%s\"", r.getVendor(), r.getHost(), np.getName());
+        Log.warn("Rádio removido: %s @ %s do ponto \"%s\"", r.getVendor(), r.getHost(), np.getName());
     }
 
     @FXML private void onSync() {
-        if (syncing.get()) { setStatus("JÃ¡ sincronizando..."); return; }
-        setStatus("Sincronizando rÃ¡dios...");
+        if (syncing.get()) { setStatus("Já sincronizando..."); return; }
+        setStatus("Sincronizando rádios...");
         new Thread(this::syncOnce, "manual-sync").start();
     }
 
@@ -2445,7 +2533,7 @@ public class MainController {
         int interval = Settings.autoSyncIntervalSec();
         autoTask = scheduler.scheduleWithFixedDelay(
                 this::syncOnce, 0, interval, TimeUnit.SECONDS);
-        setStatus("Auto-sincronizaÃ§Ã£o ligada (a cada " + interval + "s).");
+        setStatus("Auto-sincronização ligada (a cada " + interval + "s).");
     }
 
     private void stopAuto() {
@@ -2456,10 +2544,10 @@ public class MainController {
     /**
      * Uma rodada de sondagem.
      *
-     * Engole qualquer exceÃ§Ã£o de propÃ³sito: isto roda dentro de um
-     * {@code scheduleWithFixedDelay}, que CANCELA a tarefa se ela lanÃ§ar. Sem
-     * esta rede, um erro isolado numa rodada desligava a auto-sincronizaÃ§Ã£o
-     * em silÃªncio, e o usuÃ¡rio sÃ³ descobriria quando percebesse que os status
+     * Engole qualquer exceção de propósito: isto roda dentro de um
+     * {@code scheduleWithFixedDelay}, que CANCELA a tarefa se ela lançar. Sem
+     * esta rede, um erro isolado numa rodada desligava a auto-sincronização
+     * em silêncio, e o usuário só descobriria quando percebesse que os status
      * pararam de atualizar.
      */
     private void syncOnce() {
@@ -2495,7 +2583,7 @@ public class MainController {
             }
             final int weakCount = weak;
             Platform.runLater(() -> {
-                String base = String.format("[%s] %d rÃ¡dios (%d down), %d enlaces ativos",
+                String base = String.format("[%s] %d rádios (%d down), %d enlaces ativos",
                         LocalTime.now().format(HHMMSS),
                         res.totalRadios, res.radiosDown, res.linksActive);
                 if (res.linksStale > 0) {
@@ -2514,9 +2602,9 @@ public class MainController {
     }
 
     /**
-     * Grava a visÃ£o atual no projeto, para reabrir onde o usuÃ¡rio parou.
-     * SÃ³ faz sentido em modo mapa â€” em modo imagem o enquadramento vem da
-     * prÃ³pria imagem.
+     * Grava a visão atual no projeto, para reabrir onde o usuário parou.
+     * Só faz sentido em modo mapa â€” em modo imagem o enquadramento vem da
+     * própria imagem.
      */
     private void captureView() {
         if (!project.isMapMode()) return;
@@ -2534,9 +2622,9 @@ public class MainController {
     /**
      * Chamado pelo App.stop() ao fechar a janela.
      *
-     * Cada etapa Ã© isolada: uma falha em qualquer uma delas nÃ£o pode impedir
-     * as seguintes. Antes, uma exceÃ§Ã£o aqui abortava o resto â€” sessÃµes SSH
-     * ficavam abertas, o histÃ³rico nÃ£o era gravado e o arquivo de log nem
+     * Cada etapa é isolada: uma falha em qualquer uma delas não pode impedir
+     * as seguintes. Antes, uma exceção aqui abortava o resto â€” sessões SSH
+     * ficavam abertas, o histórico não era gravado e o arquivo de log nem
      * chegava a ser fechado.
      */
     public void shutdown() {
@@ -2585,11 +2673,11 @@ public class MainController {
     }
 
     /**
-     * Abre o RadioDialog com preview de feixe ativo: enquanto o usuÃ¡rio
-     * mexe nos spinners/bÃºssola, o feixe Ã© redesenhado no mapa em tempo
-     * real. Se o rÃ¡dio ainda nÃ£o estiver vinculado a um ponto (fluxo
-     * "Adicionar rÃ¡dio"), passe explicitamente o ponto destino em {@code at}.
-     * Com {@code focusBeamTab=true} a aba "Feixe" jÃ¡ vem selecionada.
+     * Abre o RadioDialog com preview de feixe ativo: enquanto o usuário
+     * mexe nos spinners/bússola, o feixe é redesenhado no mapa em tempo
+     * real. Se o rádio ainda não estiver vinculado a um ponto (fluxo
+     * "Adicionar rádio"), passe explicitamente o ponto destino em {@code at}.
+     * Com {@code focusBeamTab=true} a aba "Feixe" já vem selecionada.
      */
     boolean editRadio(Radio r, NetworkPoint at, boolean focusBeamTab) {
         NetworkPoint pt = at != null ? at : project.findPointOfRadio(r.getId()).orElse(null);
@@ -2606,9 +2694,9 @@ public class MainController {
         ContextMenu menu = new ContextMenu();
 
         String label = (r.getName() == null || r.getName().isBlank())
-                ? (r.getHost() == null || r.getHost().isBlank() ? "(rÃ¡dio)" : r.getHost())
+                ? (r.getHost() == null || r.getHost().isBlank() ? "(rádio)" : r.getHost())
                 : r.getName();
-        MenuItem header = new MenuItem(label + "  Â·  feixe");
+        MenuItem header = new MenuItem(label + "  ·  feixe");
         header.setDisable(true);
 
         MenuItem editBeam = new MenuItem("Editar feixe...");
@@ -2634,8 +2722,26 @@ public class MainController {
         MenuItem planejar = new MenuItem("Planejar enlace a partir daqui...");
         planejar.setOnAction(e -> onPlannedLinks());
 
+        // Tambem aqui, e nao so no menu do ponto: quem esta olhando o feixe de
+        // um radio ja sabe de QUAL radio se trata, e ter de fechar o menu,
+        // clicar no ponto e escolher o radio de novo numa lista e' pedir duas
+        // vezes a mesma coisa.
+        MenuItem alcance = new MenuItem("APs ao alcance deste rádio...");
+        alcance.setOnAction(e -> ApsAoAlcanceDialog.show(r, np, project,
+                elevation, mainWindow()));
+
         menu.getItems().addAll(header, new SeparatorMenuItem(), editBeam, hideBeam,
-                new SeparatorMenuItem(), simular, planejar);
+                new SeparatorMenuItem(), simular, planejar, alcance);
+
+        // Tirar o lobo DESTE radio. Com varios simulados a tela vira uma
+        // mancha so' e nao da' para dizer de quem e' cada um; a saida e' tirar
+        // um de cada vez ate sobrar o que interessa. So' aparece se este radio
+        // tiver lobo -- item morto em menu e' ruido.
+        if (mapPane.simulatedCoverage(r.getId()) != null) {
+            MenuItem tirarAlcance = new MenuItem("Remover o alcance simulado deste rádio");
+            tirarAlcance.setOnAction(e -> removerAlcanceDe(r));
+            menu.getItems().add(tirarAlcance);
+        }
         return menu;
     }
 

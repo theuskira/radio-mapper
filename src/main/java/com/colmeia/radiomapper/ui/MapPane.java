@@ -67,7 +67,7 @@ public class MapPane extends Pane {
     private final Group worldLayer = new Group();
     private final TileLayer tileLayer = new TileLayer();
     /**
-     * Uma ImageView por ortofoto, na ordem de pintura.
+     * Uma FotoView por ortofoto, na ordem de pintura.
      *
      * Um projeto costuma ter mais de um voo, e o que interessa e' ver todos
      * encaixados no mesmo mapa. Antes havia uma so, entao abrir a segunda
@@ -76,7 +76,7 @@ public class MapPane extends Pane {
     private final Group imagesLayer = new Group();
 
     /** As views por id de camada, para achar rapido a que se esta ajustando. */
-    private final java.util.Map<String, ImageView> imageViews =
+    private final java.util.Map<String, FotoView> imageViews =
             new java.util.LinkedHashMap<>();
 
     /** As camadas como o projeto as descreve, na ordem em que sao pintadas. */
@@ -537,34 +537,39 @@ public class MapPane extends Pane {
         if (onSelectionChanged != null) onSelectionChanged.run();
     }
 
-    /**
-     * A imagem de fundo que está carregada, ou null.
-     *
-     * Serve ao terreno 3D, que a veste no relevo. Vem daqui, e não de uma
-     * segunda leitura do arquivo: um GeoTIFF de voo tem centenas de MB, e o
-     * que está aqui já veio subamostrado no tamanho que coube.
-     */
-    public Image currentImage() {
-        ImageView v = viewAtiva();
-        return v == null ? null : v.getImage();
+    /** Alguma camada tem foto carregada? */
+    public boolean temAlgumaImagem() {
+        for (FotoView v : imageViews.values()) {
+            if (v.temImagem()) return true;
+        }
+        return false;
     }
 
-    /** As imagens carregadas, na ordem de pintura. Serve ao terreno 3D. */
-    public java.util.List<Image> currentImages() {
-        java.util.List<Image> out = new java.util.ArrayList<>();
+    /**
+     * As ortofotos para o terreno 3D vesti-las no relevo, na ordem de pintura.
+     *
+     * <p>Vem como <b>promessa</b>, e não como imagem pronta: a foto no mapa
+     * agora vive em blocos, e montar a imagem inteira custa a leitura de uma
+     * redução interna do arquivo. Só o 3D precisa dela, e ele monta a textura
+     * dentro de um {@code Task} — é lá que a promessa deve ser cobrada, nunca
+     * na thread do JavaFX.
+     */
+    public java.util.List<java.util.function.Supplier<Image>> currentOrtos() {
+        java.util.List<java.util.function.Supplier<Image>> out = new java.util.ArrayList<>();
         for (ImageLayer l : layers) {
-            ImageView v = imageViews.get(l.getId());
-            if (v != null && v.getImage() != null) out.add(v.getImage());
+            FotoView v = imageViews.get(l.getId());
+            com.colmeia.radiomapper.io.FotoBlocos.Fonte f = v == null ? null : v.fonte();
+            out.add(f == null ? () -> null : f::textura);
         }
         return out;
     }
 
-    private ImageView viewAtiva() {
-        ImageView v = selectedLayerId == null ? null : imageViews.get(selectedLayerId);
+    private FotoView viewAtiva() {
+        FotoView v = selectedLayerId == null ? null : imageViews.get(selectedLayerId);
         if (v != null) return v;
         for (ImageLayer l : layers) {
-            ImageView u = imageViews.get(l.getId());
-            if (u != null && u.getImage() != null) return u;
+            FotoView u = imageViews.get(l.getId());
+            if (u != null && u.temImagem()) return u;
         }
         return null;
     }
@@ -573,30 +578,32 @@ public class MapPane extends Pane {
     public String selectedLayerId() { return selectedLayerId; }
 
     /**
-     * A imagem ja decodificada desta camada.
+     * A fonte de blocos desta camada — a foto aberta, ainda não decodificada.
      *
-     * O MapPane guarda os bitmaps porque e' ele quem os desenha; quem pede
-     * (o terreno 3D, a proporcao para encaixe) evita assim reler do disco um
-     * GeoTIFF de centenas de MB.
+     * O MapPane guarda a fonte porque e' ele quem desenha, e e' o zoom dele que
+     * decide de que resolucao cada bloco sai. Quem precisa da foto inteira (o
+     * terreno 3D) a pede por {@link #currentOrtos()}, que so' le' do arquivo na
+     * hora, em vez de manter centenas de MB vivos o tempo todo.
      */
-    public void setLayerImage(String layerId, Image image, double worldW, double worldH) {
+    public void setLayerFonte(String layerId, com.colmeia.radiomapper.io.FotoBlocos.Fonte fonte) {
         if (layerId == null) return;
-        ImageView v = imageViews.computeIfAbsent(layerId, k -> criarImageView(k));
-        v.setImage(image);
-        if (image != null && worldW > 0 && worldH > 0) {
-            // Estica a imagem (possivelmente subamostrada) ao tamanho logico,
-            // para o espaco de coordenadas dos pontos nao mudar.
+        FotoView v = imageViews.computeIfAbsent(layerId, k -> criarImageView(k));
+        v.setFonte(fonte);
+        double worldW = fonte == null ? 0 : fonte.largura();
+        double worldH = fonte == null ? 0 : fonte.altura();
+        if (fonte != null) {
+            // Em modo imagem a foto ocupa o mundo inteiro; em modo mapa o
+            // posicionarCamadas() logo troca por onde a sobreposicao manda.
             v.setFitWidth(worldW);
             v.setFitHeight(worldH);
-            v.setPreserveRatio(false);
-            v.setSmooth(true);
         } else {
             v.setFitWidth(0);
             v.setFitHeight(0);
         }
         tamanhoLogico.put(layerId, new double[] { worldW, worldH });
         adotarTamanhoLogico();
-        if (image != null) scheduleFitToView();
+        if (fonte != null) scheduleFitToView();
+        atualizarBlocos();
     }
 
     /**
@@ -617,8 +624,12 @@ public class MapPane extends Pane {
         this.worldHeight = t[1];
     }
 
-    private ImageView criarImageView(String layerId) {
-        ImageView v = new ImageView();
+    private FotoView criarImageView(String layerId) {
+        FotoView v = new FotoView();
+        // O bloco chega numa thread de leitura; quando chega, a cobertura e'
+        // refeita e ele entra no lugar. Sem este aviso a foto ficaria borrada
+        // ate' o proximo gesto do usuario.
+        v.setAoChegar(this::atualizarBlocosEmBreve);
         instalarArrasto(v, layerId);
         return v;
     }
@@ -638,11 +649,17 @@ public class MapPane extends Pane {
         // continuaria na tela ate o proximo projeto.
         java.util.Set<String> vivos = new java.util.HashSet<>();
         for (ImageLayer l : layers) vivos.add(l.getId());
-        imageViews.keySet().removeIf(id -> !vivos.contains(id));
+        // Fechar a fonte junto: o arquivo fica aberto enquanto a camada existe,
+        // e os blocos dela ocupam lugar no cache de quem ainda esta na tela.
+        imageViews.entrySet().removeIf(e -> {
+            if (vivos.contains(e.getKey())) return false;
+            e.getValue().setFonte(null);
+            return true;
+        });
 
         imagesLayer.getChildren().clear();
         for (ImageLayer l : layers) {
-            ImageView v = imageViews.computeIfAbsent(l.getId(), this::criarImageView);
+            FotoView v = imageViews.computeIfAbsent(l.getId(), this::criarImageView);
             imagesLayer.getChildren().add(v);
         }
 
@@ -661,35 +678,24 @@ public class MapPane extends Pane {
         posicionarCamadas();
     }
 
-    public void setImage(Image image) {
-        setImage(image, image == null ? 0 : image.getWidth(),
-                        image == null ? 0 : image.getHeight());
-    }
-
     /**
-     * Define a imagem de fundo com suas dimensões LÓGICAS (da imagem original).
-     * A imagem exibida pode estar subamostrada; o ImageView é esticado de volta
-     * a (worldW, worldH) para preservar o espaço de coordenadas dos pontos.
+     * Tira todas as fotos da tela e fecha os arquivos.
+     *
+     * Usado ao trocar de projeto e antes de recarregar as camadas: sem fechar,
+     * o arquivo do projeto anterior continuaria aberto e seus blocos
+     * continuariam ocupando lugar no cache de quem entrou no lugar dele.
      */
-    public void setImage(Image image, double worldW, double worldH) {
-        if (image == null) {
-            imageViews.clear();
-            imagesLayer.getChildren().clear();
-            layers = new java.util.ArrayList<>();
-            selectedLayerId = null;
-            overlay = null;
-            this.worldWidth = worldW;
-            this.worldHeight = worldH;
-            posicionarCamadas();
-            redraw();
-            return;
-        }
-        // Uma imagem so: cria (ou reaproveita) a camada unica. Serve a quem
-        // ainda pensa em termos de "a imagem", como o modo imagem.
-        ImageLayer unica = layers.isEmpty() ? new ImageLayer() : layers.get(0);
-        if (layers.isEmpty()) layers.add(unica);
-        setLayerImage(unica.getId(), image, worldW, worldH);
-        applyLayers(layers, unica.getId());
+    public void limparImagens() {
+        for (FotoView v : imageViews.values()) v.setFonte(null);
+        imageViews.clear();
+        imagesLayer.getChildren().clear();
+        layers = new java.util.ArrayList<>();
+        selectedLayerId = null;
+        overlay = null;
+        tamanhoLogico.clear();
+        this.worldWidth = 0;
+        this.worldHeight = 0;
+        posicionarCamadas();
         redraw();
     }
 
@@ -779,10 +785,9 @@ public class MapPane extends Pane {
 
     public void fitToView() {
         if (isMapMode()) { fitMapToPoints(); return; }
-        Image img = currentImage();
-        double iw = worldWidth > 0 ? worldWidth : (img == null ? 0 : img.getWidth());
-        double ih = worldHeight > 0 ? worldHeight : (img == null ? 0 : img.getHeight());
-        if (img == null || iw <= 0 || ih <= 0 || getWidth() == 0 || getHeight() == 0) {
+        double iw = worldWidth;
+        double ih = worldHeight;
+        if (!temAlgumaImagem() || iw <= 0 || ih <= 0 || getWidth() == 0 || getHeight() == 0) {
             scale = 1.0;
             scaleTx.setX(1); scaleTx.setY(1);
             worldLayer.setTranslateX(0); worldLayer.setTranslateY(0);
@@ -795,6 +800,7 @@ public class MapPane extends Pane {
         worldLayer.setTranslateX((getWidth() - iw * scale) / 2.0);
         worldLayer.setTranslateY((getHeight() - ih * scale) / 2.0);
         updateZoomCompensations();
+        updateTiles();
     }
 
     // ------------------------ Sobreposicao da imagem ------------------------
@@ -814,7 +820,7 @@ public class MapPane extends Pane {
         if (!(target instanceof javafx.scene.Node n)) return false;
         for (javafx.scene.Node cur = n; cur != null; cur = cur.getParent()) {
             if (cur == nodesLayer || cur == controlPanel || cur == overlayHandles) return true;
-            if (cur instanceof ImageView v && imageViews.containsValue(v)
+            if (cur instanceof FotoView v && imageViews.containsValue(v)
                     && isOverlayDraggable()) return true;
             if (cur == this) return false;
         }
@@ -823,7 +829,7 @@ public class MapPane extends Pane {
 
     private boolean isOverlayDraggable() {
         return adjustingOverlay && overlay != null && !overlay.isLocked()
-                && viewAtiva() != null && viewAtiva().getImage() != null && isMapMode();
+                && viewAtiva() != null && viewAtiva().temImagem() && isMapMode();
     }
 
     /** Avisado sempre que o usuário move ou redimensiona a imagem. */
@@ -861,9 +867,9 @@ public class MapPane extends Pane {
 
         for (int i = 0; i < layers.size(); i++) {
             ImageLayer l = layers.get(i);
-            ImageView v = imageViews.get(l.getId());
+            FotoView v = imageViews.get(l.getId());
             if (v == null) continue;
-            boolean temImg = v.getImage() != null;
+            boolean temImg = v.temImagem();
             if (temImg) algumaImagem = true;
 
             if (!modoMapa) {
@@ -881,11 +887,14 @@ public class MapPane extends Pane {
             v.setY(o.getY());
             v.setFitWidth(o.getWidth());
             v.setFitHeight(o.getHeight());
-            v.setPreserveRatio(false);
             v.setOpacity(o.getOpacity());
             v.setVisible(temImg && o.isVisible());
             v.setCursor(podeArrastar(l) ? Cursor.MOVE : Cursor.DEFAULT);
         }
+
+        // A foto mudou de lugar ou de tamanho: os blocos que cobriam a area
+        // anterior nao cobrem mais a nova.
+        atualizarBlocos();
 
         if (!modoMapa) {
             overlayHandles.getChildren().clear();
@@ -909,8 +918,8 @@ public class MapPane extends Pane {
         if (!adjustingOverlay || !isMapMode() || l == null || l.getOverlay().isLocked()) {
             return false;
         }
-        ImageView v = imageViews.get(l.getId());
-        return v != null && v.getImage() != null;
+        FotoView v = imageViews.get(l.getId());
+        return v != null && v.temImagem();
     }
 
     /**
@@ -955,9 +964,10 @@ public class MapPane extends Pane {
 
     /** Proporção largura/altura da imagem carregada, ou 1 se não houver. */
     public double imageAspectRatio() {
-        Image img = currentImage();
-        if (img == null || img.getHeight() <= 0) return 1;
-        return img.getWidth() / img.getHeight();
+        FotoView v = viewAtiva();
+        com.colmeia.radiomapper.io.FotoBlocos.Fonte f = v == null ? null : v.fonte();
+        if (f == null || f.altura() <= 0) return 1;
+        return (double) f.largura() / f.altura();
     }
 
     /**
@@ -968,7 +978,7 @@ public class MapPane extends Pane {
      * o que o gesto já diz — e o JavaFX entrega o evento à de cima, que é a
      * que está debaixo do cursor.
      */
-    private void instalarArrasto(ImageView v, String layerId) {
+    private void instalarArrasto(FotoView v, String layerId) {
         v.setOnMousePressed(ev -> {
             ImageLayer l = camada(layerId);
             if (ev.getButton() != MouseButton.PRIMARY || !podeArrastar(l)) return;
@@ -1025,9 +1035,9 @@ public class MapPane extends Pane {
      * entregar os eventos e o redimensionamento "soltava sozinho".
      */
     private void buildOverlayHandles() {
-        ImageView ativa = viewAtiva();
+        FotoView ativa = viewAtiva();
         boolean mostrar = adjustingOverlay && overlay != null && overlay.isPlaced()
-                && ativa != null && ativa.getImage() != null && isMapMode();
+                && ativa != null && ativa.temImagem() && isMapMode();
         if (!mostrar) {
             overlayHandles.getChildren().clear();
             overlayOutline = null;
@@ -1171,14 +1181,65 @@ public class MapPane extends Pane {
 
     /** Recalcula a cobertura de tiles para a viewport atual. */
     private void updateTiles() {
+        atualizarBlocos();
         if (!isMapMode()) return;
+        double[] v = viewportMundo();
+        if (v == null) return;
+        tileLayer.update(scale, v[0], v[1], v[2], v[3]);
+    }
+
+    /**
+     * Pede a cada ortofoto os blocos que cobrem a parte visível, na resolução
+     * que o zoom atual está mostrando.
+     *
+     * <p>É o coração do carregamento sob demanda: chamado a cada zoom, arrasto,
+     * redimensionamento da janela, movimento de sobreposição e chegada de
+     * bloco. Vale nos dois modos — em modo imagem a foto também é grande demais
+     * para caber inteira numa textura só.
+     *
+     * <p>Uma folga de meia tela em volta entra de propósito: o bloco vizinho
+     * fica pedido antes de aparecer, e o arrasto não mostra borrado na beirada.
+     */
+    /**
+     * Agenda uma passada de cobertura para o fim deste quadro.
+     *
+     * Vinte e quatro blocos chegando quase juntos avisariam vinte e quatro
+     * vezes, e cada aviso refaria a cobertura inteira — trabalho repetido para
+     * chegar ao mesmo lugar. Uma passada por rajada basta, porque a passada já
+     * olha tudo que está na tela.
+     */
+    private boolean blocosAgendados;
+
+    private void atualizarBlocosEmBreve() {
+        if (blocosAgendados) return;
+        blocosAgendados = true;
+        javafx.application.Platform.runLater(() -> {
+            blocosAgendados = false;
+            atualizarBlocos();
+        });
+    }
+
+    private void atualizarBlocos() {
+        if (imageViews.isEmpty()) return;
+        double[] v = viewportMundo();
+        if (v == null) return;
+        double folgaX = (v[2] - v[0]) * 0.5;
+        double folgaY = (v[3] - v[1]) * 0.5;
+        for (FotoView fv : imageViews.values()) {
+            fv.atualizar(scale, v[0] - folgaX, v[1] - folgaY,
+                                v[2] + folgaX, v[3] + folgaY);
+        }
+    }
+
+    /** Retângulo visível em coordenadas de mundo: minX, minY, maxX, maxY. */
+    private double[] viewportMundo() {
         double w = getWidth(), h = getHeight();
-        if (w <= 0 || h <= 0 || scale <= 0) return;
+        if (w <= 0 || h <= 0 || scale <= 0) return null;
         double tx = worldLayer.getTranslateX();
         double ty = worldLayer.getTranslateY();
-        tileLayer.update(scale,
+        return new double[] {
                 (0 - tx) / scale, (0 - ty) / scale,
-                (w - tx) / scale, (h - ty) / scale);
+                (w - tx) / scale, (h - ty) / scale };
     }
 
     /** Centraliza a viewport numa coordenada geográfica, no zoom de tile informado. */
@@ -1518,6 +1579,9 @@ public class MapPane extends Pane {
     }
 
     public boolean hasSimulatedBeams() { return !simBeams.isEmpty(); }
+
+    /** Quantos lobos de alcance estao desenhados agora. */
+    public int simulatedBeamCount() { return simBeams.size(); }
 
     /**
      * Uma imagem por rádio, esticada sobre a área que a varredura cobriu.
@@ -1980,7 +2044,7 @@ public class MapPane extends Pane {
             Settings.setBeamsVisible(b);
             redrawBeams();
         });
-        // Opacidade da imagem sobre o mapa. Fica aqui, e nao num dialogo,
+        // Opacidade das fotos sobre o mapa. Fica aqui, e nao num dialogo,
         // porque encaixar imagem em mapa e trabalho de olho: precisa ver o
         // efeito enquanto arrasta o controle.
         opacityLabel = new Label("Opacidade");
@@ -1989,14 +2053,10 @@ public class MapPane extends Pane {
         opacitySlider.setPrefWidth(80);
         opacitySlider.setMaxWidth(80);
         opacitySlider.setFocusTraversable(false);
-        opacitySlider.setTooltip(new Tooltip("Transparencia da imagem sobre o mapa base"));
-        opacitySlider.valueProperty().addListener((o, a, b) -> {
-            if (overlay == null) return;
-            overlay.setOpacity(b.doubleValue());
-            ImageView v = viewAtiva();
-            if (v != null) v.setOpacity(overlay.getOpacity());
-            if (onOverlayChanged != null) onOverlayChanged.run();
-        });
+        opacitySlider.setTooltip(new Tooltip(
+                "Transparencia das fotos sobre o mapa base (vale para todas)"));
+        opacitySlider.valueProperty().addListener(
+                (o, a, b) -> aplicarOpacidade(b.doubleValue()));
         setOpacityControlVisible(false);
 
         surveyToggle = new ToggleButton("\u00c1rea do voo");
@@ -2017,6 +2077,35 @@ public class MapPane extends Pane {
                                           opacityLabel, opacitySlider);
         controlPanel.setMouseTransparent(false);
         return controlPanel;
+    }
+
+    /**
+     * Aplica a opacidade do controle a TODAS as fotos carregadas.
+     *
+     * Era so' a camada ativa que mudava, e com varias fotos no projeto isso
+     * parecia nao fazer nada: a ativa e' a ultima da pilha, que num mosaico de
+     * voos cobre OUTRO pedaco do mapa — longe de onde o usuario esta olhando.
+     * O controle e' um so' na barra e fala de "a imagem sobre o mapa", entao
+     * ele vale para todas; afinar uma sozinha pediria um controle por camada,
+     * que hoje nao existe.
+     *
+     * A opacidade continua guardada por camada no projeto (cada sobreposicao
+     * tem a sua), de modo que arrastar o controle iguala as que estavam
+     * diferentes.
+     */
+    private void aplicarOpacidade(double valor) {
+        double op = Math.max(0, Math.min(1, valor));
+        if (layers.isEmpty()) return;
+        for (ImageLayer l : layers) {
+            // Vale ate' para a camada cuja foto ainda esta abrindo: quando ela
+            // chegar, ja entra com a transparencia que esta no controle.
+            l.getOverlay().setOpacity(op);
+            FotoView v = imageViews.get(l.getId());
+            // Em modo imagem a foto E' o mapa e fica opaca; quem manda ali e'
+            // o posicionarCamadas(), nao este controle (que esta escondido).
+            if (v != null && isMapMode()) v.setOpacity(op);
+        }
+        if (onOverlayChanged != null) onOverlayChanged.run();
     }
 
     /** Some com o controle de opacidade quando ele nao teria o que controlar. */
@@ -2266,7 +2355,10 @@ public class MapPane extends Pane {
         shape.setOnContextMenuRequested(ev -> {
             if (beamContextMenuFactory == null) return;
             ContextMenu menu = beamContextMenuFactory.apply(np, r);
-            Menus.mostrar(menu, shape, ev.getScreenX(), ev.getScreenY());
+            // Ancorado no MapPane, e nao neste desenho: ver a nota em
+            // createNodeShape() -- redrawBeams() recria o feixe, e o JavaFX
+            // fecha o menu preso a um no que saiu da tela.
+            Menus.mostrar(menu, this, ev.getScreenX(), ev.getScreenY());
             ev.consume();
         });
         return shape;
@@ -2550,7 +2642,19 @@ public class MapPane extends Pane {
             if (pointContextMenuFactory == null) return;
             selectedPoint.set(np);
             ContextMenu menu = pointContextMenuFactory.apply(np);
-            Menus.mostrar(menu, c, ev.getScreenX(), ev.getScreenY());
+            // ANCORA NO MapPane, nao neste circulo.
+            //
+            // O menu se prende a um no' da tela, e o JavaFX fecha um popup cujo
+            // no' de ancora sai da cena. Como redraw() LIMPA a camada de pontos
+            // e remonta todos os circulos, qualquer redesenho fechava o menu
+            // sozinho -- e com a auto-sincronizacao ligada isso acontece a cada
+            // poucos segundos, sem o usuario ter feito nada.
+            //
+            // A posicao vem em coordenadas de TELA de qualquer jeito, entao
+            // trocar a ancora nao muda onde o menu aparece; so' o faz sobreviver
+            // ao redesenho. O menu do mapa ja' era assim, e por isso era o unico
+            // que nao fechava sozinho.
+            Menus.mostrar(menu, this, ev.getScreenX(), ev.getScreenY());
             ev.consume();
         });
 

@@ -258,17 +258,20 @@ public final class Terrain3DView {
 
     /**
      * @param base mapa base, usado onde a ortofoto não alcança
-     * @param orto ortofoto do projeto, já carregada. Tem prioridade sobre o
-     *             mapa base: é o levantamento do próprio voo, na resolução do
-     *             voo, e do mesmo dia da nuvem de pontos — enquanto o satélite
-     *             é de outra data e de resolução bem mais grossa.
+     * @param ortos as ortofotos do projeto, uma por camada, como PROMESSA: no
+     *             mapa elas vivem em blocos, e a imagem inteira só é lida
+     *             quando a textura do relevo é montada — dentro do Task, nunca
+     *             na thread do JavaFX. Têm prioridade sobre o mapa base: são o
+     *             levantamento do próprio voo, na resolução do voo e do mesmo
+     *             dia da nuvem de pontos, enquanto o satélite é de outra data e
+     *             de resolução bem mais grossa.
      * @param pos  onde a ortofoto se apoia no mundo (canto noroeste e tamanho)
      */
     public static Janela show(Window owner, ElevationChain elevation,
                             NetworkPoint a, Radio radioA,
                             NetworkPoint b, Radio radioB,
                             List<Cobertura> coberturas, TileSource base,
-                            List<Image> ortos,
+                            List<java.util.function.Supplier<Image>> ortos,
                             List<com.colmeia.radiomapper.model.ImageLayer> camadas) {
         return show(owner, elevation, a, radioA, b, radioB, coberturas, base, ortos,
                     camadas, null, 0, 0, "", "", null);
@@ -285,7 +288,7 @@ public final class Terrain3DView {
                             NetworkPoint a, Radio radioA,
                             NetworkPoint b, Radio radioB,
                             List<Cobertura> coberturas, TileSource base,
-                            List<Image> ortos,
+                            List<java.util.function.Supplier<Image>> ortos,
                             List<com.colmeia.radiomapper.model.ImageLayer> camadas,
                             List<double[]> contornoNuvem) {
         return show(owner, elevation, a, radioA, b, radioB, coberturas, base, ortos,
@@ -304,7 +307,7 @@ public final class Terrain3DView {
                             NetworkPoint a, Radio radioA,
                             NetworkPoint b, Radio radioB,
                             List<Cobertura> coberturas, TileSource base,
-                            List<Image> ortos,
+                            List<java.util.function.Supplier<Image>> ortos,
                             List<com.colmeia.radiomapper.model.ImageLayer> camadas,
                             List<double[]> contornoNuvem,
                             double alcanceA, double alcanceB,
@@ -1732,7 +1735,8 @@ public final class Terrain3DView {
      * meio pronta faria o relevo aparecer remendado, com buracos que nunca se
      * preencheriam. Falhando, devolve null e a pintura por altitude assume.
      */
-    private static WritableImage montarImagem(TileSource fonte, List<Image> ortos,
+    private static WritableImage montarImagem(TileSource fonte,
+                                              List<java.util.function.Supplier<Image>> ortos,
                                               List<com.colmeia.radiomapper.model.ImageLayer> camadas,
                                               int fotoPx,
                                               double minX, double minY,
@@ -1751,7 +1755,13 @@ public final class Terrain3DView {
                 var o = c.getOverlay();
                 if (ortos.get(i) == null || !o.isVisible()) continue;
                 if (o.getWidth() <= 0 || o.getHeight() <= 0) continue;
-                fotos.add(ortos.get(i));
+                // A foto so' e' lida aqui, dentro do Task: no mapa ela vive em
+                // blocos, e montar a imagem inteira custa a leitura de uma
+                // reducao interna do arquivo. Camada invisivel nem chega a ser
+                // lida, que e' o ganho de cobrar a promessa so' agora.
+                Image foto = ortos.get(i).get();
+                if (foto == null) continue;
+                fotos.add(foto);
                 onde.add(o);
             }
         }

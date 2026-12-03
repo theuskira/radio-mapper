@@ -83,6 +83,30 @@ public final class RadioDialog {
         TextField mac = new TextField(radio.getMac());
         TextField notes = new TextField(radio.getNotes());
 
+        // ---- Modelo de radio (Ferramentas > Modelos de radio) ----
+        // E' por aqui que o cadastro de modelos chega no radio: escolher um
+        // preenche RF e feixe de uma vez. So aparece se houver modelo
+        // cadastrado -- quem nunca abriu aquela tela nao ganha um campo a mais.
+        java.util.List<com.colmeia.radiomapper.model.ModeloRadio> modelos =
+                com.colmeia.radiomapper.io.CatalogoModelos.INSTANCE.todos();
+        ComboBox<com.colmeia.radiomapper.model.ModeloRadio> modelo = new ComboBox<>();
+        modelo.setPrefWidth(240);
+        modelo.getItems().addAll(modelos);
+        modelo.setPromptText("(escolha para preencher)");
+        Label modeloLabel = new Label("Modelo:");
+        Label modeloHint = new Label(
+                "Preenche frequencia, potencia, ganho, aberturas, inclinacao, altura e "
+                + "alcance com o padrao da frota. Depois e' so ajustar o que for diferente "
+                + "neste radio -- o azimute nao vem do modelo, porque muda em cada "
+                + "instalacao.");
+        modeloHint.setStyle("-fx-text-fill: #666; -fx-font-size: 11;");
+        modeloHint.setWrapText(true);
+        modeloHint.setMaxWidth(330);
+        boolean temModelos = !modelos.isEmpty();
+        modeloLabel.setVisible(temModelos); modeloLabel.setManaged(temModelos);
+        modelo.setVisible(temModelos);      modelo.setManaged(temModelos);
+        modeloHint.setVisible(temModelos);  modeloHint.setManaged(temModelos);
+
         // ---- Associacao informada a mao ----
         // So faz sentido para quem se associa a alguem: AP nao tem uplink
         // sem fio, e "somente ping" nao entra em topologia nenhuma.
@@ -133,8 +157,16 @@ public final class RadioDialog {
             vendor.setDisable(soPing);
         };
         role.valueProperty().addListener((o, a, b) -> atualizaUplink.run());
+        // Uma vez na abertura, e nao so quando o papel muda: sem isto o campo
+        // "Conectado no AP" aparecia para TODO radio -- inclusive para um AP,
+        // que nao tem uplink sem fio -- ate alguem mexer no papel na rede. Pelo
+        // mesmo motivo o campo de fabricante nascia habilitado num radio que so
+        // responde ping.
+        atualizaUplink.run();
 
         int r = 0;
+        g.add(modeloLabel, 0, r); g.add(modelo, 1, r++);
+        g.add(modeloHint, 1, r++);
         g.add(new Label("Nome:"), 0, r); g.add(name, 1, r++);
         g.add(new Label("Papel na rede:"), 0, r); g.add(role, 1, r++);
         g.add(uplinkLabel, 0, r); g.add(uplink, 1, r++);
@@ -287,7 +319,11 @@ public final class RadioDialog {
         };
         altMode.valueProperty().addListener((o, a, b) -> aplicaModo.run());
 
-        Spinner<Double> gain = Spinners.decimal(0, 50, radio.getAntennaGainDbi(), 0.5);
+        // Ganho negativo e normal em antena interna de tablet/celular -- ver
+        // Radio.GANHO_MIN_DBI. O piso em zero tambem CORTAVA o valor ao abrir,
+        // entao um -2 ja gravado virava 0 sozinho e era regravado assim.
+        Spinner<Double> gain = Spinners.decimal(Radio.GANHO_MIN_DBI, Radio.GANHO_MAX_DBI,
+                radio.getAntennaGainDbi(), 0.5);
         Spinner<Double> txPower = Spinners.decimal(-10, 40, radio.getTxPowerDbm(), 1);
         Spinner<Double> freq = Spinners.decimal(0, 90000, radio.getFrequencyMhz(), 5);
         Spinner<Double> cableLoss = Spinners.decimal(0, 20, radio.getCableLossDb(), 0.1);
@@ -310,6 +346,33 @@ public final class RadioDialog {
             aplicaModo.run();                               // reavalia o aviso de valor suspeito
         });
         aplicaModo.run();
+
+        // Escolher um modelo joga os valores nos CAMPOS -- nao direto no radio.
+        // Assim Cancelar continua devolvendo o radio como estava, e o usuario
+        // ainda pode mexer em qualquer campo antes de confirmar.
+        modelo.valueProperty().addListener((o, a, m) -> {
+            if (m == null) return;
+            freq.getValueFactory().setValue(m.getFrequencyMhz());
+            txPower.getValueFactory().setValue(m.getTxPowerDbm());
+            gain.getValueFactory().setValue(m.getAntennaGainDbi());
+            cableLoss.getValueFactory().setValue(m.getCableLossDb());
+            width.getValueFactory().setValue(m.getBeamWidthDeg());
+            vWidth.getValueFactory().setValue(m.getBeamVerticalWidthDeg());
+            tilt.getValueFactory().setValue(m.getBeamTiltDeg());
+            dist.getValueFactory().setValue(m.getBeamRangeM());
+            // Modo antes da altura: a faixa aceita pelo campo depende dele.
+            altMode.setValue(m.getAltitudeMode());
+            height.getValueFactory().setValue(m.getAntennaHeightM());
+            boolean auto = m.getBeamColor().isBlank();
+            autoColor.setSelected(auto);
+            try {
+                if (!auto) color.setValue(Color.web(m.getBeamColor()));
+            } catch (IllegalArgumentException ex) {
+                autoColor.setSelected(true);
+            }
+            opacity.setValue(m.getBeamOpacity());
+            pushPreview.run();
+        });
 
         GridPane bg = new GridPane();
         bg.setHgap(8); bg.setVgap(6); bg.setPadding(new Insets(10));

@@ -169,7 +169,8 @@ public final class BeamSimDialog {
 
         // ------------------------ Parâmetros do rádio ------------------------
         Spinner<Double> potencia = Spinners.decimal(-10, 40, r.getTxPowerDbm(), 1, 1);
-        Spinner<Double> ganho = Spinners.decimal(0, 50, r.getAntennaGainDbi(), 0.5, 1);
+        Spinner<Double> ganho = Spinners.decimal(Radio.GANHO_MIN_DBI,
+                Radio.GANHO_MAX_DBI, r.getAntennaGainDbi(), 0.5, 1);
         Spinner<Double> altura = Spinners.decimal(-500, 9000, r.getAntennaHeightM(), 1, 1);
         Spinner<Double> azimute = Spinners.decimal(0, 360, r.getBeamAzimuthDeg(), 5, 1);
         Spinner<Double> aberturaH = Spinners.decimal(0, 360, r.getBeamWidthDeg(), 5, 1);
@@ -230,7 +231,9 @@ public final class BeamSimDialog {
 
         // ------------------------ A outra ponta ------------------------
         Spinner<Double> minRssi = Spinners.decimal(-110, -30, -70, 1, 0);
-        Spinner<Double> ganhoLonge = Spinners.decimal(0, 50, par.gainDbi(), 0.5, 1);
+        // A outra ponta pode ser justamente um tablet: ganho negativo entra.
+        Spinner<Double> ganhoLonge = Spinners.decimal(Radio.GANHO_MIN_DBI,
+                Radio.GANHO_MAX_DBI, par.gainDbi(), 0.5, 1);
         Spinner<Double> caboLonge = Spinners.decimal(0, 20, par.cableDb(), 0.1, 1);
         // A altura do receptor e' o que MAIS mexe no alcance quando ha morro:
         // ela decide o que enxerga por cima dele. Assumir 5 m num enlace entre
