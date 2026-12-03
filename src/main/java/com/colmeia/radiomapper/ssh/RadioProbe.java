@@ -17,6 +17,7 @@ public interface RadioProbe {
             case MIKROTIK_V7_WIFI   -> new MikrotikV7WifiProbe();
             case UBIQUITI_AIROS_6   -> new UbiquitiAirOs6Probe();
             case UBIQUITI_AIROS_8   -> new UbiquitiAirOs8Probe();
+            case SHORELINE_HTTP     -> new ShorelineHttpProbe();
             case OTHER              -> new PingProbe();
         };
     }
